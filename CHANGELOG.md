@@ -4,6 +4,11 @@ All notable changes to the "thecore" extension will be documented in this file.
 
 Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
 
+## [3.14.0]
+
+### Removed
+- "Thecore 3: Create App" no longer writes `config/sidekiq.yml`, and "Thecore 3: Setup Devcontainer"'s `docker-compose.yml` no longer has a `redis` service, `depends_on: redis` or `REDIS_URL`. Release/3 apps run jobs on Solid Queue and Action Cable on Solid Cable in their own PostgreSQL (`thecore` ADR 0017); the App template (`thecore_generators` 3.18.0, thecore_generators#29) and `thecore`'s `samples/devcontainer/` already match (#51).
+
 ## [3.13.1]
 
 ### Fixed
