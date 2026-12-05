@@ -288,6 +288,14 @@ describe('commands/setupDevContainer', () => {
             assert.match(files['ldap-users.ldif'] || '', /^mail: ldap\.user@example\.com$/m, 'ldap-users.ldif should be scaffolded');
         });
 
+        // Solid Queue + Solid Cable live in the app's PostgreSQL (thecore ADR 0017): no redis
+        // service, no depends_on on it, no REDIS_URL (#51).
+        it('runs no redis: the app depends only on db', async () => {
+            const compose = (await scaffold())['docker-compose.yml'];
+            assert.doesNotMatch(compose, /redis/i);
+            assert.match(compose, /^ {4}depends_on:\n {6}db:\n {8}condition: service_healthy\n\n/m);
+        });
+
         it('scaffolds every script the devcontainer runs', async () => {
             const files = await scaffold();
             const { initializeCommand, postCreateCommand } = parseJsonc(files['devcontainer.json']);

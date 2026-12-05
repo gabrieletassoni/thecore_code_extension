@@ -16,7 +16,7 @@ function jsonOutput(violations) {
     return JSON.stringify({ violations });
 }
 
-// `rails thecore:check_practices -- --json` always prints Rails/RailsAdmin/Sidekiq boot noise
+// `rails thecore:check_practices -- --json` always prints Rails/RailsAdmin boot noise
 // to stdout before the actual JSON line — this wraps a canned violations payload in a realistic
 // noisy preamble, matching what a real invocation's captured stdout looks like.
 function noisyJsonOutput(violations) {

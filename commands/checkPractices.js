@@ -10,7 +10,7 @@ const SEVERITY_MAP = {
     warning: vscode.DiagnosticSeverity.Warning,
 };
 
-// `rails thecore:check_practices -- --json` prints Rails/RailsAdmin/Sidekiq boot noise to
+// `rails thecore:check_practices -- --json` prints Rails/RailsAdmin boot noise to
 // stdout before the actual payload (verified directly against a real invocation - none of it
 // goes to stderr, so `ctx.exec`-style output can't just be trusted as pure JSON). The task
 // itself always `puts`s the JSON as a single line, last, via Thecore::CheckPractices::Reporter.json
