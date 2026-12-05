@@ -101,7 +101,7 @@ describe('commands/createApp', () => {
         assert.strictEqual(cwd, FAKE_ROOT);
     });
 
-    it('writes the gitignore, sidekiq.yml, version file, and patches development.rb', async () => {
+    it('writes the gitignore, version file, and patches development.rb, but no sidekiq.yml (#51)', async () => {
         const ctx = makeHappyCtx();
         ctx.check.railsAppValid.returns({ ok: false, message: '' });
         sinon.stub(fs, 'existsSync').returns(false);
@@ -111,7 +111,9 @@ describe('commands/createApp', () => {
         await perform(ctx);
 
         assert.ok(ctx.write.gitignoreFile.calledOnceWith(FAKE_ROOT));
-        assert.ok(ctx.write.yamlFile.calledOnceWith(FAKE_ROOT, 'config/sidekiq.yml'));
+        // Solid Queue replaced Sidekiq (thecore ADR 0017): no config/sidekiq.yml.
+        assert.ok(ctx.write.yamlFile.notCalled, 'no YAML file (config/sidekiq.yml) should be written');
+        assert.ok(!writeStub.getCalls().some(c => String(c.args[0]).includes('sidekiq')), 'nothing sidekiq should be written');
 
         const versionWrite = writeStub.getCalls().find(c => c.args[0].endsWith('/version'));
         assert.ok(versionWrite, 'the version file should be written');

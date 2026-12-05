@@ -55,25 +55,10 @@ async function perform(ctx) {
 
         ctx.write.gitignoreFile(workspaceRoot);
 
-        // App-specific runtime config the App template deliberately doesn't own (it's
-        // scoped to Gemfile/CI/devcontainer/CLAUDE.md/the installer chain, per ADR 0005) --
-        // unchanged from before delegation.
-        ctx.log('Adding config/sidekiq.yml file.');
-        const sidekiqYmlObject = {
-            ':concurrency': "<%= ENV.fetch('RAILS_MAX_THREADS') { 5 } %>",
-            ':verbose': false,
-            ':queues': [
-                "<%= \"#{ENV['COMPOSE_PROJECT_NAME'] || 'notset'}_default\" %>",
-                "<%= \"#{ENV['COMPOSE_PROJECT_NAME'] || 'notset'}_mailers\" %>",
-                "<%= \"#{ENV['COMPOSE_PROJECT_NAME'] || 'notset'}_storage_analysis\" %>",
-                "<%= \"#{ENV['COMPOSE_PROJECT_NAME'] || 'notset'}_storage_purge\" %>",
-                "<%= \"#{ENV['COMPOSE_PROJECT_NAME'] || 'notset'}_mailbox_incinerate\" %>",
-                "<%= \"#{ENV['COMPOSE_PROJECT_NAME'] || 'notset'}_mailbox_routing\" %>"
-            ],
-            ':scheduler': { ':dynamic': true, ':enabled': true }
-        };
-        ctx.write.yamlFile(workspaceRoot, 'config/sidekiq.yml', sidekiqYmlObject);
-
+        // App-specific files the App template deliberately doesn't own (it's scoped to
+        // Gemfile/CI/devcontainer/CLAUDE.md/the installer chain, per ADR 0005). No
+        // config/sidekiq.yml any more: jobs run on Solid Queue in the app's own PostgreSQL
+        // (thecore ADR 0017, #51).
         fs.writeFileSync(path.join(workspaceRoot, 'version'), '3.0.1');
 
         const developmentConfig = path.join(workspaceRoot, 'config', 'environments', 'development.rb');
