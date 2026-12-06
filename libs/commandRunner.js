@@ -26,6 +26,17 @@ class CommandRunner {
         if (!optional && value === '') return null;
         return value;
     }
+
+    // Multi-select QuickPick, nothing preselected: the labels picked ([] when confirmed with
+    // none), or null when dismissed.
+    async pickMany({ items, placeHolder }) {
+        const picked = await vscode.window.showQuickPick(
+            items.map(label => ({ label, picked: false })),
+            { canPickMany: true, ignoreFocusOut: true, placeHolder },
+        );
+        if (picked === undefined) return null;
+        return picked.map(item => item.label);
+    }
 }
 
 module.exports = { CommandRunner };

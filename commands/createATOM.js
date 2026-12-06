@@ -33,6 +33,13 @@ async function perform(ctx) {
             if (!(await confirmAndAddThecoreGenerators(ctx, gemfilePath))) return;
         }
 
+        // The Thecore ATOMs this host bundles, read from the same Gemfile.lock `thecore:atom
+        // --with` validates against (thecore_generators 3.19.0): checked before any prompt so a
+        // host that was never bundled fails fast instead of after six typed answers.
+        const hostAtoms = ctx.check.hostThecoreAtoms(rorResult.value.workspaceRoot);
+        if (!hostAtoms.ok) ctx.log(`❌ ${hostAtoms.message}`);
+        if (!runner.check(hostAtoms, showErr)) return;
+
         const submoduleName = await runner.input({
             placeHolder: 'Enter the name of the submodule, i.e. TCP Debugger',
             validate: (v) => !v ? '❌ The ATOM name is not valid. Please try again.' : null,
@@ -71,18 +78,31 @@ async function perform(ctx) {
         });
         if (!url) return;
 
-        // thecore_generators ships `rails generate thecore:atom` (thecore_generators 3.10.0/
-        // 3.11.0, ADR 0006 in the thecore repo): it creates the Rails engine, Scaffold Files,
-        // both CI files (GitHub Actions + GitLab, unconditionally -- git hosting is generic),
-        // git init, and host-Gemfile wiring, with the same validation this command's own six
-        // prompts already apply. `--skip-api-admin-deps` is deliberately never passed here --
-        // this command has always added model_driven_api/thecore_ui_rails_admin unconditionally
-        // (see the generator's own default), so omitting the flag preserves that exact behavior
-        // rather than introducing a new choice VS Code users never had. This command's only
-        // remaining job is to collect the same six inputs it always has and shell out.
+        // ADR 0012: the new ATOM depends only on the Thecore ATOMs chosen here, nothing
+        // preselected; none chosen means it depends only on Rails. Skipped when the host bundles
+        // no Thecore ATOM at all.
+        let withAtoms = [];
+        if (hostAtoms.value.length > 0) {
+            withAtoms = await runner.pickMany({
+                items: hostAtoms.value,
+                placeHolder: 'Thecore ATOMs this ATOM depends on (none selected: it depends only on Rails)',
+            });
+            if (withAtoms === null) return;
+        } else {
+            ctx.log('📝 This app bundles no Thecore ATOM: the new ATOM will depend only on Rails.');
+        }
+        ctx.log(withAtoms.length > 0
+            ? `📝 Dependencies: ${withAtoms.join(', ')}.`
+            : '📝 No Thecore ATOM dependency: the new ATOM depends only on Rails.');
+
+        // `rails g thecore:atom` (thecore_generators 3.19.0, ADR 0006/0012 in the thecore repo)
+        // creates the Rails engine on the ATOM test standard, both CI files, git init and the
+        // host-Gemfile wiring; this command only collects the inputs and shells out.
+        // `--skip-api-admin-deps` no longer exists there and is never sent.
+        const withFlag = withAtoms.length > 0 ? ` --with="${withAtoms.join(',')}"` : '';
         const atomCommand = `bundle install && rails g thecore:atom "${submoduleNameSnakeCase}" ` +
             `--non-interactive --summary="${summary}" --description="${description}" ` +
-            `--author="${author}" --email="${email}" --url="${url}"`;
+            `--author="${author}" --email="${email}" --url="${url}"${withFlag}`;
 
         const output = await ctx.exec(atomCommand, rorResult.value.workspaceRoot);
 

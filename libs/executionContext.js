@@ -2,6 +2,7 @@
 
 const vscode = require('vscode');
 const fs = require('fs');
+const path = require('path');
 const check = require('./check');
 const configs = require('./configs');
 const { execShell, execShellAllowNonZero, mkDirP } = require('./os');
@@ -68,6 +69,27 @@ class CheckContext {
             return { ok: false, message: 'Cannot find a valid gemspec file. Please select a Thecore 3 ATOM and try again.' };
         }
         return { ok: true, value: result };
+    }
+
+    // The Thecore ATOMs the host app at `appRoot` bundles (check.thecoreAtomsInLockfile), read
+    // from the same `<appRoot>/Gemfile.lock` `rails g thecore:atom --with` validates against.
+    // Gems checked out under vendor/submodules/ count by their gemspec's name (file basename).
+    hostThecoreAtoms(appRoot) {
+        const lockPath = path.join(appRoot, 'Gemfile.lock');
+        if (!fs.existsSync(lockPath)) {
+            return { ok: false, message: `${lockPath} not found: run bundle install first.` };
+        }
+        const submodulesDir = path.join(appRoot, 'vendor', 'submodules');
+        const submoduleGemNames = [];
+        if (check.isDir(submodulesDir)) {
+            for (const entry of fs.readdirSync(submodulesDir, { withFileTypes: true })) {
+                if (!entry.isDirectory()) continue;
+                for (const file of fs.readdirSync(path.join(submodulesDir, entry.name))) {
+                    if (file.endsWith('.gemspec')) submoduleGemNames.push(path.basename(file, '.gemspec'));
+                }
+            }
+        }
+        return { ok: true, value: check.thecoreAtomsInLockfile(fs.readFileSync(lockPath, 'utf8'), submoduleGemNames) };
     }
 
     hasThecoreGenerators(gemfilePath) {

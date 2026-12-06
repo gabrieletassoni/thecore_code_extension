@@ -85,4 +85,35 @@ describe('libs/commandRunner', () => {
             assert.strictEqual(opts.validateInput, validate);
         });
     });
+
+    describe('pickMany()', () => {
+        it('shows every item unpicked in a canPickMany QuickPick that survives focus loss', async () => {
+            const stub = sinon.stub(vscode.window, 'showQuickPick').resolves([]);
+            const runner = new CommandRunner({});
+            await runner.pickMany({ items: ['a', 'b'], placeHolder: 'Choose' });
+            const [items, opts] = stub.firstCall.args;
+            assert.deepStrictEqual(items, [{ label: 'a', picked: false }, { label: 'b', picked: false }]);
+            assert.strictEqual(opts.canPickMany, true);
+            assert.strictEqual(opts.ignoreFocusOut, true);
+            assert.strictEqual(opts.placeHolder, 'Choose');
+        });
+
+        it('returns the labels of the picked items', async () => {
+            sinon.stub(vscode.window, 'showQuickPick').resolves([{ label: 'b', picked: true }]);
+            const runner = new CommandRunner({});
+            assert.deepStrictEqual(await runner.pickMany({ items: ['a', 'b'] }), ['b']);
+        });
+
+        it('returns an empty list when confirmed with nothing picked', async () => {
+            sinon.stub(vscode.window, 'showQuickPick').resolves([]);
+            const runner = new CommandRunner({});
+            assert.deepStrictEqual(await runner.pickMany({ items: ['a'] }), []);
+        });
+
+        it('returns null when dismissed', async () => {
+            sinon.stub(vscode.window, 'showQuickPick').resolves(undefined);
+            const runner = new CommandRunner({});
+            assert.strictEqual(await runner.pickMany({ items: ['a'] }), null);
+        });
+    });
 });

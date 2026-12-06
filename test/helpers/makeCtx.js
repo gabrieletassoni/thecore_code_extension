@@ -83,6 +83,7 @@ function makeCtx(overrides = {}) {
             isFile: sinon.stub().returns({ ok: false }),
             hasGemspec: sinon.stub().returns({ ok: true, value: `${ATOM_DIR}/my_atom.gemspec` }),
             hasThecoreGenerators: sinon.stub().returns({ ok: true, value: `${FAKE_ROOT}/Gemfile` }),
+            hostThecoreAtoms: sinon.stub().returns({ ok: true, value: [] }),
         },
         write: {
             textFile: sinon.stub(),
