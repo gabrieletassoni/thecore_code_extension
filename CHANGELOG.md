@@ -4,7 +4,7 @@ All notable changes to the "thecore" extension will be documented in this file.
 
 Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
 
-## [Unreleased]
+## [3.15.1]
 
 ### Changed
 - The `thecore_generators` Gemfile guard ("Add & Bundle Install") adds `gem "thecore_generators", "~> 3.19"` instead of `"~> 3.10"`: 3.19.0 is the first `thecore:atom` that accepts Create ATOM's `--with`, and an older one would drop it silently (#52).
