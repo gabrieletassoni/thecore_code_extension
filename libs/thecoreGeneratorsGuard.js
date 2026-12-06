@@ -12,7 +12,9 @@ const { insertGemIntoDevelopmentGroup } = require('./configs');
 // carrying thecore:atom (thecore_generators#20), which createATOM.js now depends on existing at
 // all, not just behaving correctly — same reasoning as the earlier ~> 3.6 bump for
 // thecore:root_action/thecore:member_action/thecore:check_practices (thecore_generators#11-14).
-const GEM_LINE = 'gem "thecore_generators", "~> 3.10"';
+// Bumped to ~> 3.19 (thecore_code_extension#52): 3.19.0 is the first thecore:atom with --with,
+// which createATOM.js sends; an older one drops the unknown option silently.
+const GEM_LINE = 'gem "thecore_generators", "~> 3.19"';
 
 const ACTION_LABEL = 'Add & Bundle Install';
 
