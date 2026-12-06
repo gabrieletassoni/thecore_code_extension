@@ -83,7 +83,7 @@ Since `addModel`/`addMigration`/`addRootAction`/`addMemberAction`/`addCollection
 
 - **Present** — no change in behavior; the command proceeds exactly as described above.
 - **Missing** — a warning is shown explaining the risk, with an **"Add & Bundle Install"** action button.
-  - Clicking it adds `gem "thecore_generators", "~> 3.10"` inside a `group :development do ... end` block in the `Gemfile` (reusing one if the Gemfile already has a bare `group :development do` block, creating one otherwise), runs `bundle install`, and then proceeds with the original command.
+  - Clicking it adds `gem "thecore_generators", "~> 3.19"` (3.19.0 is the first version whose `thecore:atom` accepts Create ATOM's `--with`) inside a `group :development do ... end` block in the `Gemfile` (reusing one if the Gemfile already has a bare `group :development do` block, creating one otherwise), runs `bundle install`, and then proceeds with the original command.
   - Dismissing or cancelling the warning aborts the command entirely — nothing further is ever invoked.
 
 `thecore.createApp` adds `thecore_generators` to a new app's `Gemfile` automatically (same `group :development` block), so freshly-created Thecore 3 apps never hit this guard.
