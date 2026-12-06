@@ -73,7 +73,7 @@ Pure file I/O helpers — **no `outputChannel` parameter**. Write files; callers
 ### `libs/thecoreGeneratorsGuard.js`
 
 - `confirmAndAddThecoreGenerators(ctx, gemfilePath)` — the interactive confirm-and-fix flow described in `docs/agents/commands.md`; shows the warning, and on confirmation patches the Gemfile and runs `bundle install`. Returns a `Promise<boolean>` indicating whether the caller should proceed.
-- `GEM_LINE` — the exact gem line added: `gem "thecore_generators", "~> 3.10"`.
+- `GEM_LINE` — the exact gem line added: `gem "thecore_generators", "~> 3.19"` (3.19.0: first `thecore:atom` with `--with`, #52; an older one ignores it silently).
 - `ACTION_LABEL` — the warning dialog's action button text (`"Add & Bundle Install"`).
 
 ### `libs/helpers.js`
