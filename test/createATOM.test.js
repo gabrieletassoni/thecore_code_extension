@@ -170,7 +170,7 @@ describe('commands/createATOM', () => {
         assert.ok(command.includes('--author="Author Name"'), 'author flag');
         assert.ok(command.includes('--email="author@example.com"'), 'email flag');
         assert.ok(command.includes('--url="https://example.com"'), 'url flag');
-        assert.ok(!command.includes('--skip-api-admin-deps'), 'should never skip API/admin deps -- matches this command\'s own long-standing always-add behavior');
+        assert.ok(!command.includes('--skip-api-admin-deps'), '--skip-api-admin-deps no longer exists in thecore:atom (thecore_generators 3.19.0), it must not be sent');
         assert.strictEqual(cwd, FAKE_ROOT, 'should run from the app root');
         assert.ok(infoStub.calledOnce, 'success message should be shown');
         assert.ok(infoStub.firstCall.args[0].includes('My Atom'), 'message should include the ATOM name as typed');
@@ -200,6 +200,94 @@ describe('commands/createATOM', () => {
         assert.ok(!ctx.write.yamlFile.called, 'no CI YAML files should be written by this command anymore');
         assert.ok(!ctx.mkdir.called, 'no ATOM folder structure should be created by this command anymore');
         assert.ok(!ctx.write.gitignoreFile.called, 'gitignore is now the generator\'s own responsibility (git init)');
+    });
+
+    // ── Thecore ATOM dependencies: multi-select passed as --with (#52) ─────────
+
+    describe('Thecore ATOM dependencies', () => {
+        const HOST_ATOMS = ['model_driven_api', 'mytask', 'thecore_backend_commons', 'thecore_settings'];
+
+        function withHostAtoms(ctx, atoms = HOST_ATOMS) {
+            ctx.check.hostThecoreAtoms.returns({ ok: true, value: atoms });
+            ctx.exec.resolves('created');
+            stubAllInputs(HAPPY_INPUTS);
+            sinon.stub(vscode.window, 'showInformationMessage');
+        }
+
+        it('offers the host app\'s Thecore ATOMs as a multi-select with nothing preselected', async () => {
+            const ctx = makeCtx({ workspace: makeAppWorkspace() });
+            withHostAtoms(ctx);
+            const pickStub = sinon.stub(vscode.window, 'showQuickPick').resolves([]);
+
+            await perform(ctx);
+
+            assert.ok(ctx.check.hostThecoreAtoms.calledWith(FAKE_ROOT), 'the list comes from the host app root\'s lockfile');
+            assert.ok(pickStub.calledOnce);
+            const [items, options] = pickStub.firstCall.args;
+            assert.deepStrictEqual(items.map(i => i.label), HOST_ATOMS);
+            assert.ok(items.every(i => !i.picked), 'nothing is preselected (ADR 0012)');
+            assert.strictEqual(options.canPickMany, true);
+        });
+
+        it('passes the selected ATOMs as one comma-separated --with', async () => {
+            const ctx = makeCtx({ workspace: makeAppWorkspace() });
+            withHostAtoms(ctx);
+            sinon.stub(vscode.window, 'showQuickPick').resolves([{ label: 'thecore_backend_commons' }, { label: 'thecore_settings' }]);
+
+            await perform(ctx);
+
+            const [command] = ctx.exec.firstCall.args;
+            assert.ok(command.includes('--with="thecore_backend_commons,thecore_settings"'), command);
+        });
+
+        it('passes no --with when nothing is selected, so the ATOM depends only on Rails', async () => {
+            const ctx = makeCtx({ workspace: makeAppWorkspace() });
+            withHostAtoms(ctx);
+            sinon.stub(vscode.window, 'showQuickPick').resolves([]);
+
+            await perform(ctx);
+
+            assert.ok(ctx.exec.calledOnce);
+            const [command] = ctx.exec.firstCall.args;
+            assert.ok(command.includes('rails g thecore:atom "my_atom"'));
+            assert.ok(!command.includes('--with'), command);
+        });
+
+        it('creates nothing when the multi-select is dismissed', async () => {
+            const ctx = makeCtx({ workspace: makeAppWorkspace() });
+            withHostAtoms(ctx);
+            sinon.stub(vscode.window, 'showQuickPick').resolves(undefined);
+
+            await perform(ctx);
+
+            assert.ok(!ctx.exec.called);
+        });
+
+        it('skips the multi-select and passes no --with when the host bundles no Thecore ATOM', async () => {
+            const ctx = makeCtx({ workspace: makeAppWorkspace() });
+            withHostAtoms(ctx, []);
+            const pickStub = sinon.stub(vscode.window, 'showQuickPick');
+
+            await perform(ctx);
+
+            assert.ok(!pickStub.called);
+            const [command] = ctx.exec.firstCall.args;
+            assert.ok(!command.includes('--with'), command);
+        });
+
+        it('stops with an error, before asking anything, when the host has no Gemfile.lock', async () => {
+            const ctx = makeCtx({ workspace: makeAppWorkspace() });
+            ctx.check.hostThecoreAtoms.returns({ ok: false, message: '/fake/workspace/Gemfile.lock not found: run bundle install first.' });
+            const inputStub = sinon.stub(vscode.window, 'showInputBox');
+            const errorStub = sinon.stub(vscode.window, 'showErrorMessage');
+
+            await perform(ctx);
+
+            assert.ok(!inputStub.called, 'no typing wasted on an ATOM that cannot get its dependency list');
+            assert.ok(errorStub.calledOnce);
+            assert.ok(errorStub.firstCall.args[0].includes('Gemfile.lock'));
+            assert.ok(!ctx.exec.called);
+        });
     });
 
     describe('thecore_generators guard', () => {

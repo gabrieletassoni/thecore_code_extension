@@ -17,6 +17,7 @@ const {
     isDir,
     isFile,
     hasThecoreGenerators,
+    thecoreAtomsInLockfile,
 } = require('../../libs/check');
 
 const ATOM_DIR = path.resolve(__dirname, '../samples/atom');
@@ -217,6 +218,76 @@ describe('libs/check', () => {
 
         it('returns false for an empty Gemfile', () => {
             assert.strictEqual(hasThecoreGenerators(''), false);
+        });
+    });
+
+    // ── thecoreAtomsInLockfile ─────────────────────────────────────────────────
+
+    describe('thecoreAtomsInLockfile', () => {
+        // Shape of a real host Gemfile.lock: a private gem server section, rubygems.org, a
+        // PATH section, and dependency lines (6-space indent) that must not count as resolved gems.
+        const LOCK = [
+            'PATH',
+            '  remote: vendor/submodules/local_atom',
+            '  specs:',
+            '    local_atom (0.1.0)',
+            '      rails (>= 8.1)',
+            '',
+            'GEM',
+            '  remote: https://gems.example.com/',
+            '  specs:',
+            '    mytask (3.31.1)',
+            '      thecore_backend_commons (~> 3.15)',
+            '    spot_private_gem (1.2.0)',
+            '    thecore_spot_overrides (3.7.1)',
+            '      thecore_dependency_only (~> 3.0)',
+            '',
+            'GEM',
+            '  remote: https://rubygems.org/',
+            '  specs:',
+            '    model_driven_api (3.21.0)',
+            '    rails (8.1.1)',
+            '    thecore_backend_commons (3.16.0)',
+            '    thecore_generators (3.19.0)',
+            '    thecore_settings (3.1.0)',
+            '',
+            'PLATFORMS',
+            '  ruby',
+            '',
+            'DEPENDENCIES',
+            '  thecore_not_resolved',
+            '',
+        ].join('\n');
+
+        it('lists resolved thecore_* gems, model_driven_api, private-server gems and submodule gems, sorted', () => {
+            assert.deepStrictEqual(thecoreAtomsInLockfile(LOCK, ['local_atom']), [
+                'local_atom',
+                'model_driven_api',
+                'mytask',
+                'spot_private_gem',
+                'thecore_backend_commons',
+                'thecore_settings',
+                'thecore_spot_overrides',
+            ]);
+        });
+
+        it('excludes thecore_generators (the generator itself, never a runtime dependency)', () => {
+            assert.ok(!thecoreAtomsInLockfile(LOCK, ['thecore_generators']).includes('thecore_generators'));
+        });
+
+        it('ignores rubygems.org gems that are not Thecore ATOMs and dependency-only names', () => {
+            const atoms = thecoreAtomsInLockfile(LOCK, []);
+            assert.ok(!atoms.includes('rails'));
+            assert.ok(!atoms.includes('thecore_dependency_only'));
+            assert.ok(!atoms.includes('thecore_not_resolved'));
+        });
+
+        it('offers a submodule gem only when the lockfile resolves it', () => {
+            assert.ok(!thecoreAtomsInLockfile(LOCK, ['unbundled_atom']).includes('unbundled_atom'));
+        });
+
+        it('returns an empty list for an empty lockfile', () => {
+            assert.deepStrictEqual(thecoreAtomsInLockfile('', ['local_atom']), []);
         });
     });
 });

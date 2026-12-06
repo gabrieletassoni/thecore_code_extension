@@ -179,6 +179,47 @@ describe('libs/executionContext — CheckContext', () => {
         });
     });
 
+    describe('check.hostThecoreAtoms()', () => {
+        const os = require('os');
+        const path = require('path');
+        let hostDir;
+
+        beforeEach(() => {
+            hostDir = fs.mkdtempSync(path.join(os.tmpdir(), 'thecore-host-'));
+        });
+        afterEach(() => fs.rmSync(hostDir, { recursive: true, force: true }));
+
+        function addSubmodule(dir, gemspecName) {
+            const full = path.join(hostDir, 'vendor', 'submodules', dir);
+            fs.mkdirSync(full, { recursive: true });
+            if (gemspecName) fs.writeFileSync(path.join(full, `${gemspecName}.gemspec`), '');
+        }
+
+        it('lists the ATOMs the host Gemfile.lock resolves, including gems checked out under vendor/submodules', () => {
+            fs.writeFileSync(path.join(hostDir, 'Gemfile.lock'), [
+                'GEM', '  remote: https://rubygems.org/', '  specs:',
+                '    my_spot_gem (1.0.0)', '    rails (8.1.1)', '    thecore_settings (3.1.0)', '',
+            ].join('\n'));
+            addSubmodule('my-spot-gem', 'my_spot_gem');
+            addSubmodule('empty_checkout', null);
+            const ctx = new execCtxModule.ExecutionContext('Test', undefined);
+
+            const result = ctx.check.hostThecoreAtoms(hostDir);
+
+            assert.ok(result.ok);
+            assert.deepStrictEqual(result.value, ['my_spot_gem', 'thecore_settings']);
+        });
+
+        it('returns ok:false naming the lockfile when the host has no Gemfile.lock', () => {
+            const ctx = new execCtxModule.ExecutionContext('Test', undefined);
+
+            const result = ctx.check.hostThecoreAtoms(hostDir);
+
+            assert.strictEqual(result.ok, false);
+            assert.ok(result.message.includes('Gemfile.lock'));
+        });
+    });
+
     describe('workspace', () => {
         it('is AppContext rooted at the workspace when no folder provided (command palette)', () => {
             const ctx = new execCtxModule.ExecutionContext('Test', undefined);
