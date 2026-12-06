@@ -55,6 +55,18 @@ describe('libs/thecoreGeneratorsGuard', () => {
         assert.ok(ctx.exec.calledOnceWith('bundle install', '/fake/workspace'));
     });
 
+    it('pins thecore_generators to ~> 3.19, the first version whose thecore:atom accepts --with (#52)', async () => {
+        // Literal, not GEM_LINE: an older generator silently drops Create ATOM's --with.
+        sinon.stub(vscode.window, 'showWarningMessage').resolves(ACTION_LABEL);
+        sinon.stub(fs, 'existsSync').returns(true);
+        sinon.stub(fs, 'readFileSync').returns('# Gemfile\n');
+        const writeStub = sinon.stub(fs, 'writeFileSync');
+
+        await confirmAndAddThecoreGenerators(makeCtx(), GEMFILE_PATH);
+
+        assert.ok(writeStub.firstCall.args[1].includes('gem "thecore_generators", "~> 3.19"'));
+    });
+
     it('reuses an existing group :development block instead of creating a second one', async () => {
         sinon.stub(vscode.window, 'showWarningMessage').resolves(ACTION_LABEL);
         sinon.stub(fs, 'existsSync').returns(true);
