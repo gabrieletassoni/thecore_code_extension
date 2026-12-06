@@ -4,6 +4,14 @@ All notable changes to the "thecore" extension will be documented in this file.
 
 Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
 
+## [Unreleased]
+
+### Added
+- "Thecore 3: Create an ATOM" asks which Thecore ATOMs the new ATOM depends on: a multi-select, nothing preselected, of the ATOMs the app's `Gemfile.lock` resolves (`thecore_*` and `model_driven_api` gems, gems from a private gem server, gems checked out under `vendor/submodules/`; not `thecore_generators`), passed to `rails g thecore:atom` as `--with=a,b`. With nothing selected the ATOM depends only on Rails (`thecore` ADR 0012, needs `thecore_generators` 3.19.0). An app without a `Gemfile.lock` is refused before any prompt (#52).
+
+### Removed
+- `--skip-api-admin-deps` is no longer sent: `thecore:atom` 3.19.0 no longer adds `model_driven_api`/`thecore_ui_rails_admin` unconditionally (#52).
+
 ## [3.14.0]
 
 ### Removed

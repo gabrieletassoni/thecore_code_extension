@@ -10,7 +10,7 @@ The central deep module. Commands receive a single `ExecutionContext ctx` that o
 
 - **`ctx.workspace`** — `ATOMContext | AppContext | null` from `workspaceContext.from(folder)`
 - **`ctx.check`** — `CheckContext` instance with methods returning `{ ok, value?, message? }`:
-  - `workspaceExists()`, `workspaceEmpty()`, `railsAppValid(hideError?)`, `fileExists(path)`, `commandExists(cmd)`, `isDir(path)`, `isFile(path)`, `hasGemspec(atomDir, atomName)`, `hasThecoreGenerators(gemfilePath)`
+  - `workspaceExists()`, `workspaceEmpty()`, `railsAppValid(hideError?)`, `fileExists(path)`, `commandExists(cmd)`, `isDir(path)`, `isFile(path)`, `hasGemspec(atomDir, atomName)`, `hasThecoreGenerators(gemfilePath)`, `hostThecoreAtoms(appRoot)` (the Host ATOMs in `<appRoot>/Gemfile.lock`, sorted; `ok: false` when there is no lockfile)
 - **`ctx.write`** — `WriteContext` instance with methods that log and write files:
   - `textFile(dir, name, content)`, `yamlFile(dir, name, obj)`, `jsonFile(dir, name, obj)`, `gitignoreFile(dir)`, `mergeYaml(dir, file, action, titleCase, rootEl)`
 - **`ctx.log(msg)`** / **`ctx.show()`** — output channel helpers
@@ -33,6 +33,10 @@ if (!runner.check(ctx.check.workspaceExists(), showErr)) return;
 // User input — returns null on cancel or empty (required) input
 const name = await runner.input({ prompt, placeHolder, validate, optional });
 if (!name) return;
+
+// Multi-select, nothing preselected — returns the picked labels ([] for none), null on dismiss
+const picked = await runner.pickMany({ items: ['a', 'b'], placeHolder });
+if (picked === null) return;
 ```
 
 ### `libs/workspaceContext.js`
@@ -57,6 +61,7 @@ Pure validation predicates — **no `outputChannel` parameter**. Return values o
 - `hasGemspec(atomDir, atomName)` — returns gemspec path or `false`
 - `isDir(path)` / `isFile(path)` — type checks
 - `hasThecoreGenerators(gemfileContent)` — returns `true` if `gemfileContent` contains a `thecore_generators` gem line (tolerant of quote style, version constraint, and `group` block nesting)
+- `thecoreAtomsInLockfile(lockContent, submoduleGemNames)` — the Host ATOMs (see `GLOSSARY.md`), sorted: every gem the lockfile resolves (4-space `name (version)` lines under `GEM`/`PATH`/`GIT` `specs:`; dependency lines and `DEPENDENCIES` don't count) that is `thecore_*` or `model_driven_api`, comes from a `GEM` section whose remote is not rubygems.org (a private gem server), or is named in `submoduleGemNames` (gemspec names under `vendor/submodules/`). `thecore_generators` is never listed
 
 ### `libs/configs.js`
 
