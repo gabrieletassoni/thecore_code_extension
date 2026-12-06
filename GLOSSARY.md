@@ -8,6 +8,10 @@ Scaffolds and manages Thecore 3 Ruby on Rails applications and their modular eng
 A self-contained Rails engine, packaged as a gem, living directly under `vendor/submodules/` of a Main App and extending it.
 _Avoid_: submodule (alone), plugin, engine
 
+**Host ATOM**:
+A Thecore ATOM the Main App's `Gemfile.lock` resolves, offered by Create ATOM as a possible dependency of the new ATOM (passed as `rails g thecore:atom --with`): a base `thecore_*` or `model_driven_api` gem, a gem from a private gem server, or the gem of an ATOM checked out under `vendor/submodules/`. Never `thecore_generators`.
+_Avoid_: dependency gem, base gem (alone)
+
 **Main App**:
 The host Thecore 3 Ruby on Rails application at the workspace root, into which ATOMs are mounted.
 _Avoid_: app (ambiguous), workspace, main ruby on rails app

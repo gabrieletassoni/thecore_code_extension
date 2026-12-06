@@ -26,7 +26,7 @@ These commands appear when right-clicking on any folder **outside** `vendor/subm
 |---|---|---|
 | `thecore.setupDevcontainer` | Thecore 3: Setup Devcontainer | Creates the `.devcontainer` configuration (Dockerfile, docker-compose, helper scripts) for the current workspace: the same devcontainer as the `thecore` samples. |
 | `thecore.createApp` | Thecore 3: Create an App | Scaffolds a new Thecore 3 Rails application with all required dependencies and folder structure, including [`thecore_generators`](https://github.com/gabrieletassoni/thecore_generators) (added inside a `group :development do ... end` block in the generated `Gemfile` — see [Model / Migration generation](#model--migration-generation)). |
-| `thecore.createATOM` | Thecore 3: Create an ATOM | Creates a new Rails engine (ATOM) as a reusable, self-contained submodule. |
+| `thecore.createATOM` | Thecore 3: Create an ATOM | Creates a new Rails engine (ATOM) as a reusable, self-contained submodule, via `rails g thecore:atom` ([`thecore_generators`](https://github.com/gabrieletassoni/thecore_generators) 3.19.0+). After the name, summary, description, author, email and url it shows a multi-select of the Thecore ATOMs the app bundles (from its `Gemfile.lock`: `thecore_*` and `model_driven_api` gems, gems from a private gem server, gems checked out under `vendor/submodules/`; never `thecore_generators`), nothing preselected. The choice is passed as `--with=a,b`; with nothing selected the new ATOM depends only on Rails. An app without a `Gemfile.lock` is refused before any prompt: run `bundle install` first. |
 
 ### Main application and ATOM context
 
