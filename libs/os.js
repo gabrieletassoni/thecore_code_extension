@@ -49,7 +49,8 @@ const execShell = (cmd, workingDirectory, outputChannel) =>
 /**
  * Executes a shell command whose exit code alone does not indicate failure -
  * `rails thecore:check_practices --json` (checkPractices.js) exits non-zero
- * whenever it finds violations, which is its normal, expected reporting
+ * whenever an error-severity violation remains (thecore_generators >= 3.21.0;
+ * warnings alone exit 0), which is its normal, expected reporting
  * convention (mirroring linters like RuboCop/ESLint), not an error. Verified
  * directly (`node -e "require('child_process').exec(...)"`) that Node's own
  * exec callback error object does *not* carry stdout in this runtime, so
@@ -65,7 +66,8 @@ const execShell = (cmd, workingDirectory, outputChannel) =>
  * Deliberately a separate function rather than a behavior change to
  * `execShell` itself: every other caller (addModel.js, addMigration.js,
  * addRootAction.js, addMemberAction.js, ...) relies on `execShell` rejecting
- * on a genuine `rails g` failure (e.g. a real Ruby syntax error, which also
+ * on a genuine `rails g` failure (a refused run - invalid name or `--atom` -
+ * exits 1 since thecore_generators 3.21.0 - or a real Ruby syntax error, which also
  * exits non-zero and prints output) to show that failure as an error rather
  * than a false "success" - changing that behavior process-wide would be a
  * regression for all of them, not just a fix for this one caller.

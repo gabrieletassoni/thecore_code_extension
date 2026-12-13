@@ -58,7 +58,7 @@ function emitDiagnostics(collection, violations, ctx) {
 // Shells out to `rails thecore:check_practices -- --json[ --atom=NAME][ --fix]` and returns the
 // parsed `violations` array, or `null` (after showing an error) when the output couldn't be
 // understood at all. Uses `ctx.execAllowNonZero`, not `ctx.exec`: check_practices exits non-zero
-// whenever it finds violations - its normal, expected reporting convention (mirroring
+// whenever an error-severity violation remains (warnings alone exit 0, thecore_generators >= 3.21.0) - its normal, expected reporting convention (mirroring
 // RuboCop/ESLint), not a failure - so `ctx.exec`'s reject-on-any-error behavior would discard
 // the JSON payload on every run that actually found something to report. See
 // `execShellAllowNonZero`'s own doc comment (libs/os.js) for the full rationale.
