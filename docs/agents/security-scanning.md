@@ -6,7 +6,7 @@
 
 Configured in the GitHub repository settings, not in files:
 
-- **CodeQL** default setup (JavaScript/TypeScript, Ruby templates, the Actions workflows): on every
+- **CodeQL** default setup (JavaScript/TypeScript, the Actions workflows): on every
   push to `release/3`, on pull requests and weekly. Findings: Security → Code scanning.
 - **Secret scanning with push protection**: a push containing a recognised secret is rejected. It
   is the only check that blocks anything. If it fires on a real secret, remove it from the commit and
