@@ -69,7 +69,7 @@ npm run release:minor   # 3.x.y → 3.(x+1).0
 npm run release:major   # x.y.z → (x+1).0.0
 ```
 
-Each script runs `npm version`, commits, tags, and pushes. GitHub Actions then runs tests, packages the extension, and creates a GitHub Release.
+Each script runs `npm version`, commits, tags, and pushes. GitHub Actions then runs tests, packages the extension, creates a GitHub Release and publishes the same `.vsix` to Open VSX and the Marketplace through trusted publishing (`PUBLISHING.md`).
 
 ## Security scanning and agent skills
 

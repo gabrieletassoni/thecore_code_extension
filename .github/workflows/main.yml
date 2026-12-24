@@ -10,11 +10,15 @@ on:
         description: 'Release version (e.g. 3.2.0)'
         required: true
 
+permissions: {}
+
 jobs:
   publish:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      # Open VSX and the Marketplace trust this workflow (main.yml, no environment) through its OIDC token
+      id-token: write
 
     steps:
       - name: Checkout code
@@ -34,15 +38,32 @@ jobs:
       - name: Run tests
         run: npm test
 
+      # One .vsix, built once: the GitHub release, Open VSX and the Marketplace all get this file
       - name: Package Extension
-        run: npm run package
+        id: package
+        run: |
+          npm run package
+          echo "vsix=$(ls -1 *.vsix)" >> "$GITHUB_OUTPUT"
 
       - name: Create GitHub Release
         uses: ncipollo/release-action@v1
         with:
           tag: ${{ inputs.version || github.ref_name }}
-          artifacts: "*.vsix"
+          artifacts: ${{ steps.package.outputs.vsix }}
           token: ${{ secrets.GITHUB_TOKEN }}
 
+      # Trusted publishing required: an extension not registered on Open VSX fails here, no token fallback
       - name: Publish to Open VSX
-        run: npx ovsx publish *.vsix --pat ${{ secrets.OVSX_PAT }}
+        env:
+          VSIX: ${{ steps.package.outputs.vsix }}
+        run: npx ovsx publish "$VSIX" --trusted-publishing
+
+      # Trial of the Marketplace's trusted publishing (thecore_devcontainer#101): it never fails the release
+      - name: Publish to the VS Code Marketplace
+        continue-on-error: true
+        env:
+          VSIX: ${{ steps.package.outputs.vsix }}
+        run: |
+          if ! npx vsce publish --oidc --packagePath "$VSIX"; then
+            echo "::warning title=Not on the VS Code Marketplace::Upload $VSIX from this GitHub release by hand at https://marketplace.visualstudio.com/manage (Update on the extension)"
+          fi

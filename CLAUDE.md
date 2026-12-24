@@ -59,7 +59,7 @@ Command tests run on a Workspace on disk (`test/helpers/makeWorkspace.js`) with 
 
 ## Releasing
 
-`npm run release:patch|minor|major` from the terminal, never VS Code Source Control, never a manual tag; rename `CHANGELOG.md`'s top `## [Unreleased]` (only that one) first. Tags carry no `v` prefix. CI publishes to Open VSX only; the Marketplace is a manual `VSCE_PAT=<PAT> npm run deploy`. Keep `VSCE_PAT` out of the repository and the workflow. Don't remove the dev/AI entries (including `docs/**`) from `.vscodeignore`.
+`npm run release:patch|minor|major` from the terminal, never VS Code Source Control, never a manual tag; rename `CHANGELOG.md`'s top `## [Unreleased]` (only that one) first. Tags carry no `v` prefix. The tag's workflow (`main.yml`, keep the name: both registries trust it by file name) publishes the one `.vsix` to the GitHub release, Open VSX and the Marketplace through trusted publishing; no token is stored anywhere, never add one (`PUBLISHING.md`). Don't remove the dev/AI entries (including `docs/**`) from `.vscodeignore`.
 
 ## Known Quirks
 
