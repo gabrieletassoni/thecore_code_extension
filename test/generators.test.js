@@ -142,4 +142,19 @@ describe('thecore_generators missing from the app\'s Gemfile', () => {
             'bundle install && rails g thecore:root_action my_action --non-interactive',
         ]);
     });
+
+    for (const [title, gemfile] of [
+        ['has no development group', 'gem "rails"\n'],
+        ['has no newline at the end', 'gem "rails"'],
+        ['has only a group shared with test', 'group :development, :test do\n  gem "debug"\nend\n'],
+    ]) {
+        it(`adds a development group of its own when the Gemfile ${title}`, async () => {
+            ws.write('apps/shop/Gemfile', gemfile);
+            sinon.stub(vscode.window, 'showWarningMessage').resolves('Add & Bundle Install');
+            answerInputs('my_action');
+            await perform(makeCtx(ws.path('apps/shop')));
+            assert.strictEqual(fs.readFileSync(ws.path('apps/shop/Gemfile'), 'utf8'),
+                `${gemfile.trimEnd()}\n\ngroup :development do\n  gem "thecore_generators", "~> 3.24"\nend\n`);
+        });
+    }
 });

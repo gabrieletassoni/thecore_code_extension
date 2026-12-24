@@ -4,7 +4,7 @@ const assert = require('assert');
 const sinon = require('sinon');
 const vscode = require('vscode');
 const { perform } = require('../commands/checkPractices');
-const { makeWorkspace, makeCtx } = require('./helpers/makeWorkspace');
+const { makeWorkspace, makeCtx, answerPicks } = require('./helpers/makeWorkspace');
 
 function makeCollection() {
     return { set: sinon.stub(), clear: sinon.stub(), delete: sinon.stub(), dispose: sinon.stub() };
@@ -96,7 +96,7 @@ describe('commands/checkPractices', () => {
                 { file: '/app/a.rb', line: 5, message: 'second', severity: 'warning', fixable: false, code: 'y' },
                 { file: '/app/b.rb', line: 0, message: 'third', severity: 'error', fixable: false, code: 'z' },
             ]));
-            sinon.stub(vscode.window, 'showQuickPick').resolves('No');
+            answerPicks('No');
 
             await perform(ctx);
 
@@ -112,7 +112,7 @@ describe('commands/checkPractices', () => {
             ctx.execAllowNonZero.resolves(noisyJsonOutput([
                 { file: '/app/a.rb', line: 0, message: 'noisy', severity: 'error', fixable: false, code: 'x' },
             ]));
-            sinon.stub(vscode.window, 'showQuickPick').resolves('No');
+            answerPicks('No');
 
             await perform(ctx);
 
@@ -130,7 +130,7 @@ describe('commands/checkPractices', () => {
                 '{"level":"info","msg":"request completed"}',
             ].join('\n'));
             const infoStub = sinon.stub(vscode.window, 'showInformationMessage');
-            sinon.stub(vscode.window, 'showQuickPick').resolves('No');
+            answerPicks('No');
 
             await perform(ctx);
 
@@ -170,26 +170,28 @@ describe('commands/checkPractices', () => {
                 { file: '/app/a.rb', line: 0, message: 'fixable one', severity: 'error', fixable: true, code: 'x' },
                 { file: '/app/b.rb', line: 0, message: 'not fixable', severity: 'error', fixable: false, code: 'y' },
             ]));
-            const qpStub = sinon.stub(vscode.window, 'showQuickPick').resolves('No');
+            const qpStub = answerPicks('No');
 
             await perform(ctx);
 
             assert.ok(qpStub.calledOnce);
-            assert.deepStrictEqual(qpStub.firstCall.args[0], ['Yes', 'No']);
+            assert.deepStrictEqual(qpStub.firstCall.args[0].map(item => item.label), ['Yes', 'No']);
             assert.strictEqual(qpStub.firstCall.args[1].placeHolder, 'Fix 1 fixable issue(s) of 2 total?');
         });
 
-        it('does not re-invoke check_practices when the QuickPick is dismissed/declined', async () => {
-            const ctx = makeCtx(ws.path('apps/shop'));
-            ctx.execAllowNonZero.resolves(jsonOutput([
-                { file: '/app/a.rb', line: 0, message: 'fixable one', severity: 'error', fixable: true, code: 'x' },
-            ]));
-            sinon.stub(vscode.window, 'showQuickPick').resolves('No');
+        for (const [title, answer] of [['declined', 'No'], ['dismissed', undefined]]) {
+            it(`does not re-invoke check_practices when the QuickPick is ${title}`, async () => {
+                const ctx = makeCtx(ws.path('apps/shop'));
+                ctx.execAllowNonZero.resolves(jsonOutput([
+                    { file: '/app/a.rb', line: 0, message: 'fixable one', severity: 'error', fixable: true, code: 'x' },
+                ]));
+                answerPicks(answer);
 
-            await perform(ctx);
+                await perform(ctx);
 
-            assert.ok(ctx.execAllowNonZero.calledOnce, 'only the initial scan should run');
-        });
+                assert.ok(ctx.execAllowNonZero.calledOnce, 'only the initial scan should run');
+            });
+        }
 
         it('re-invokes with --fix appended when the QuickPick is confirmed, and re-renders diagnostics from what remains', async () => {
             const ctx = makeCtx(ws.path('apps/shop'));
@@ -200,7 +202,7 @@ describe('commands/checkPractices', () => {
             ctx.execAllowNonZero.onSecondCall().resolves(jsonOutput([
                 { file: '/app/b.rb', line: 0, message: 'not fixable', severity: 'error', fixable: false, code: 'y' },
             ]));
-            sinon.stub(vscode.window, 'showQuickPick').resolves('Yes');
+            answerPicks('Yes');
             const infoStub = sinon.stub(vscode.window, 'showInformationMessage');
 
             await perform(ctx);
@@ -219,6 +221,16 @@ describe('commands/checkPractices', () => {
             assert.ok(infoStub.calledOnce);
             assert.ok(infoStub.firstCall.args[0].includes('1 violation(s) remain'));
         });
+    });
+
+    it('shows an error, without rejecting, when the diagnostics cannot be set up', async () => {
+        vscode.languages.createDiagnosticCollection.throws(new Error('no diagnostics'));
+        const errStub = sinon.stub(vscode.window, 'showErrorMessage');
+
+        await perform(makeCtx(ws.path('apps/shop')));
+
+        assert.ok(errStub.calledOnce);
+        assert.ok(errStub.firstCall.args[0].includes('no diagnostics'));
     });
 
     it('shows an error message when an unexpected exception is thrown', async () => {

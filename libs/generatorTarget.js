@@ -14,7 +14,7 @@ async function choose(runner, choices, placeHolder) {
  * else picked from the Workspace), and the host app whose bundle runs the generators. For an ATOM
  * that is any host app of the Workspace, with `--atom=NAME`: an ATOM's own bundle doesn't have them.
  *
- * @returns {Promise<{target, appDir: string, atomFlag: string}|null>} null when the user stopped
+ * @returns {Promise<{target, appDir: string}|null>} null when the user stopped
  */
 async function chooseTarget(ctx, runner) {
     const found = targets(ctx.folder);
@@ -22,7 +22,7 @@ async function chooseTarget(ctx, runner) {
         throw new Error('No host app or ATOM here: open a Thecore Workspace with a repo in apps/ or atoms/, or a host app.');
     }
 
-    const target = await choose(runner, found, 'The app or ATOM to work on');
+    const target = await choose(runner, found, 'The host app or ATOM to work on');
     if (!target) return null;
 
     let app = target;
@@ -37,7 +37,7 @@ async function chooseTarget(ctx, runner) {
 
     ctx.log(`🔍 Target: ${target.label}${target.isAtom ? `, generators run from ${app.label}` : ''}`);
     if (!(await ensureThecoreGenerators(ctx, app.dir))) return null;
-    return { target, appDir: app.dir, atomFlag: target.isAtom ? ` --atom=${target.name}` : '' };
+    return { target, appDir: app.dir };
 }
 
 module.exports = { chooseTarget };

@@ -1,6 +1,6 @@
 # Conventions
 
-> Moved verbatim from `CLAUDE.md` on 2026-11-11 (command structure skeleton, naming, logging, error handling). `CLAUDE.md` points here; keep this file accurate whenever the behaviour it describes changes.
+> `CLAUDE.md` points here; keep this file accurate whenever the behaviour it describes changes.
 
 ## Conventions
 
@@ -34,9 +34,10 @@ async function perform(ctx) {
 ### Logging
 
 Every user-visible operation logs to the `ExecutionContext` output channel via `ctx.log(msg)`. Use emoji prefixes:
-- `❓️` — checking/validating
+- `🔍` — looking for or checking something
 - `✅` — success
 - `❌` — error/failure
+- `⚠️` — a warning: the command can go on
 - `⌛` — running a command
 - `📝` — writing a file
 
