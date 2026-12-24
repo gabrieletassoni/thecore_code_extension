@@ -1,6 +1,6 @@
 # CLAUDE.md — Thecore VS Code Extension
 
-VS Code extension (publisher `gabrieletassoni`, name `thecore`) that scaffolds and manages [Thecore 3](https://github.com/gabrieletassoni/thecore) Rails apps and their engines (**ATOMs**). Nearly every command is a thin wrapper that shells out to `thecore_generators` (`rails g ...`, `rails thecore:check_practices`, the App template). Version lives only in `package.json`. Entry point `extension.js`; bundle `out/main.js` (esbuild, never edit it). VS Code `^1.85.0`, Node `>=20`.
+VS Code extension (publisher `gabrieletassoni`, name `thecore`): a thin front end over a [Thecore 3](https://github.com/gabrieletassoni/thecore) Workspace. Create App/ATOM run `thecore-workspace` (thecore_devcontainer); the model, migration, action and check commands run `thecore_generators` in an app or ATOM picked. No templates, setup logic or devcontainer command here: new behaviour goes in those tools. Version lives only in `package.json`. Entry point `extension.js`; bundle `out/main.js` (esbuild, never edit it). VS Code `^1.85.0`, Node `>=20`.
 
 > **⚠️ MANDATORY — read [AGENTS.md](AGENTS.md) before writing any code.**
 > When implementing a new feature or changing the codebase, AGENTS.md requires running the
@@ -10,13 +10,11 @@ VS Code extension (publisher `gabrieletassoni`, name `thecore`) that scaffolds a
 ## Where things are
 
 ```
-extension.js     registers all 9 commands, one ExecutionContext per invocation
+extension.js     registers all 8 commands, one ExecutionContext per invocation
 commands/        one file per command, each exports perform(ctx)
-libs/            executionContext, commandRunner, workspaceContext, check (pure), configs (pure),
-                 thecoreGeneratorsGuard, os (execShell, mkDirP), templates, helpers
-templates/       {{key}} templates (setupDevContainer/, shared/)
-bin/             headless CLI (thecore.js + vscode-shim.js), not in the vsix
-test/            Mocha suite: setup.js, vscode.mock.js, helpers/makeCtx.js, libs/, bin/, samples/atom/
+libs/            executionContext, commandRunner, workspaceContext (Workspace layout), generatorTarget,
+                 generatorCommand, createCommand, thecoreGeneratorsGuard, check (pure), os (execShell)
+test/            Mocha suite: setup.js, vscode.mock.js, helpers/makeWorkspace.js, libs/
 docs/adr/  docs/agents/  GLOSSARY.md  PUBLISHING.md  CHANGELOG.md
 ```
 
@@ -25,31 +23,22 @@ docs/adr/  docs/agents/  GLOSSARY.md  PUBLISHING.md  CHANGELOG.md
 | Topic | File |
 | --- | --- |
 | Full annotated directory tree | `docs/agents/directory-structure.md` |
-| Any command: table, ATOM-vs-app dispatch, `thecore_generators` wrappers, Gemfile guard, `createApp`, `setupDevContainer`, `checkPractices` | `docs/agents/commands.md` |
-| `libs/*.js` APIs (`ExecutionContext`, `CommandRunner`, `WorkspaceContext`, `check`, `configs`, `os`, …) | `docs/agents/key-libraries.md` |
+| Any command: table, what it runs, target and host app picks, Gemfile guard, `checkPractices` | `docs/agents/commands.md` |
+| `libs/*.js` APIs | `docs/agents/key-libraries.md` |
 | Command skeleton, naming, logging emoji, error handling | `docs/agents/conventions.md` |
-| Tests: framework, `makeCtx`, command vs library tests, Mocha config | `docs/agents/testing.md` |
+| Tests: framework, `makeWorkspace`, `makeCtx`, Mocha config | `docs/agents/testing.md` |
 | Build, releasing, tags, secrets, dependencies, VSIX packaging | `docs/agents/build-and-release.md` |
-| Headless CLI (`bin/thecore.js`) | `docs/agents/headless-cli.md` |
 | Security scanning (CodeQL, secret scanning, Dependabot) | `docs/agents/security-scanning.md` |
 | Issues (GitHub), triage labels, glossary/ADR layout | `docs/agents/issue-tracker.md`, `triage-labels.md`, `domain.md` |
 
 ## Rules most tasks need
 
-- Commands: workspace-null guard before `ctx.show()`; guard checks via `runner.check(result, showErr)`, inputs via `runner.input()`, never `vscode.window.showInputBox` directly; a top-level `try/catch` around I/O (copy `addMigration.js`'s shape, not `addModel.js`'s). Register new commands in `extension.js` and `package.json` (`contributes.commands`/`menus`).
-- Never access `vscode.workspace.workspaceFolders` in a command; use `ctx.check.workspaceExists()` and `ctx.workspace.*` (`type()` is `'atom'` or `'app'`). Main-app actions go in `config/*_actions`, never `lib/` (`docs/adr/0001-main-app-actions-live-in-config.md`).
-- Shelled `rails g` calls always pass `--non-interactive`, plus `--atom=<name>` in ATOM context. Commands that need `thecore_generators` run the Gemfile guard before collecting input.
-- Every user-visible operation logs via `ctx.log(msg)` with emoji prefixes (`❓️ ✅ ❌ ⌛ 📝 📄`). Never use `console.log` for user output. Never pass `outputChannel` to `check.js` or `configs.js` functions.
-- `execShell`/`ctx.exec` reject on non-zero exit; only `checkPractices.js` uses `ctx.execAllowNonZero`.
+- Commands: everything after `ctx.show()` in one `try/catch` (nothing awaits `perform`); inputs via `runner.input()`/`runner.pick()`, never `vscode.window.showInputBox` directly; null means dismissed, stop silently. Register new commands in `extension.js` and `package.json` (`contributes.commands`/`menus`).
+- Never read `vscode.workspace.workspaceFolders` in a command: use `chooseTarget()` or `libs/workspaceContext.js`. Main-app actions live in `config/*_actions`, never `lib/` (`docs/adr/0001-main-app-actions-live-in-config.md`).
+- Shelled `rails g` calls always pass `--non-interactive`, plus `--atom=<name>` for an ATOM, and run in a host app's root. Restrict every value put in a shell command with a pattern.
+- User-visible messages go through `ctx.log` (emoji prefixes `✅ ❌ ⌛ 📝`), `ctx.succeed` and `ctx.fail`, never `console.log`.
+- `ctx.exec` rejects on non-zero exit; only `checkPractices.js` uses `ctx.execAllowNonZero`.
 - Naming: command files `camelCase`; model names `PascalCase` (`isPascalCase()`).
-
-## Templates
-
-Templates live in `templates/` using `{{key}}` placeholder syntax. When adding a template:
-
-1. Create the file under `templates/<command>/`.
-2. Call `renderTemplate('command/file.ext', { key: value })` from the command file.
-3. Never hardcode file content inline — always use a template.
 
 ## Testing
 
@@ -59,11 +48,12 @@ Templates live in `templates/` using `{{key}}` placeholder syntax. When adding a
 
 ```bash
 npm test             # Mocha unit tests (no VS Code process needed)
+npm run lint         # ESLint (CI doesn't run it)
 npm run test:vscode  # Full VS Code integration tests
 npm run build        # esbuild → out/main.js
 ```
 
-Command tests use `makeCtx()` from `test/helpers/makeCtx.js`: no proxyquire, no `fs` stubs. Proxyquire only for `os.test.js`.
+Command tests run on a Workspace on disk (`test/helpers/makeWorkspace.js`) with only the shell and the prompts stubbed.
 
 ## Releasing
 
@@ -71,11 +61,7 @@ Command tests use `makeCtx()` from `test/helpers/makeCtx.js`: no proxyquire, no 
 
 ## Known Quirks
 
-- `workspaceExixtence` has a typo (`Exixtence` not `Existence`) — this is the existing exported name; do not rename without updating all callers and tests.
-- `rubyOnRailsAppValidity` accepts a `_hideErrorMessage` first parameter — retained for API compatibility but has no effect since the function is now pure (it never logged anyway after migration); the `_` prefix keeps `npm run lint` quiet.
-- `releaseApp.js` exists but its command is commented out in `extension.js` — do not activate without understanding why it was disabled.
 - The `fmt` script in `package.json` targets `src/**/*.ts` (no-op for this project's JS files).
-- `mkDirP` always creates a `.keep` file in newly created directories — intentional for Git tracking.
 
 Secret scanning push protection is the only check that blocks anything: if it fires on a real secret, remove it from the commit and rotate the secret; never bypass it.
 
