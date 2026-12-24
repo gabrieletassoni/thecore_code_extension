@@ -4,6 +4,11 @@ All notable changes to the "thecore" extension will be documented in this file.
 
 Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
 
+## [Unreleased]
+
+### Changed
+- The VS Code Marketplace step can fail the release, like Open VSX: its trusted publishing worked for 3.16.1 (thecore_devcontainer#110), so the manual upload is no longer part of a release.
+
 ## [3.16.1]
 
 The release publishes with no stored token (thecore_devcontainer#110, spec thecore_devcontainer#101).

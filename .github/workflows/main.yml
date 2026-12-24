@@ -58,12 +58,8 @@ jobs:
           VSIX: ${{ steps.package.outputs.vsix }}
         run: npx ovsx publish "$VSIX" --trusted-publishing
 
-      # Trial of the Marketplace's trusted publishing (thecore_devcontainer#101): it never fails the release
+      # Trusted publishing on the Marketplace too (policy "Release workflow"): a refusal fails the release
       - name: Publish to the VS Code Marketplace
-        continue-on-error: true
         env:
           VSIX: ${{ steps.package.outputs.vsix }}
-        run: |
-          if ! npx vsce publish --oidc --packagePath "$VSIX"; then
-            echo "::warning title=Not on the VS Code Marketplace::Upload $VSIX from this GitHub release by hand at https://marketplace.visualstudio.com/manage (Update on the extension)"
-          fi
+        run: npx vsce publish --oidc --packagePath "$VSIX"
