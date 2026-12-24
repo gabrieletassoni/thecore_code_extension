@@ -4,7 +4,7 @@ All notable changes to the "thecore" extension will be documented in this file.
 
 Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
 
-## [Unreleased]
+## [3.16.0]
 
 The extension becomes a thin front end over a Thecore Workspace: no templates, no setup logic, no devcontainer command (#55, thecore_devcontainer#76).
 
