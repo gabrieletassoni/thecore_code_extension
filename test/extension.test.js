@@ -82,13 +82,6 @@ describe('Extension', () => {
                 assert.ok(!fs.existsSync(repo(gone)), `${gone} is back`);
             }
         });
-
-        it('publishes to Open VSX and attaches the .vsix to the GitHub release', () => {
-            const workflow = fs.readFileSync(repo('.github/workflows/main.yml'), 'utf8');
-            assert.match(workflow, /artifacts: "\*\.vsix"/);
-            assert.match(workflow, /ovsx publish \*\.vsix/);
-            assert.doesNotMatch(workflow, /VSCE_PAT|vsce publish/);
-        });
     });
 
     // ── deactivate ────────────────────────────────────────────────────────────

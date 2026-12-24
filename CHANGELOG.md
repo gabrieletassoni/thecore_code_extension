@@ -4,6 +4,19 @@ All notable changes to the "thecore" extension will be documented in this file.
 
 Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
 
+## [3.16.1]
+
+The release publishes with no stored token (thecore_devcontainer#110, spec thecore_devcontainer#101).
+
+### Changed
+- Open VSX gets the release through trusted publishing, required: the workflow's OIDC token replaces the `OVSX_PAT` secret, and an unregistered workflow fails the run instead of falling back to a token.
+- The VS Code Marketplace gets the same `.vsix` from the workflow too (`vsce publish --oidc`), as its last step. It cannot fail the release: a refusal leaves a warning that names the manual upload.
+- One `.vsix` is packaged once and the same file goes to the GitHub release, Open VSX and the Marketplace.
+- `PUBLISHING.md`, `README.md` and the agent docs describe only this way; the Azure DevOps token instructions and the `deploy` script are gone.
+
+### Security
+- The release workflow grants no permission by default; its job has only `contents: write` and `id-token: write`. `ovsx` is a pinned development dependency instead of a version fetched by `npx` at release time.
+
 ## [3.16.0]
 
 The extension becomes a thin front end over a Thecore Workspace: no templates, no setup logic, no devcontainer command (#55, thecore_devcontainer#76).

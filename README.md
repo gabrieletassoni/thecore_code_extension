@@ -61,7 +61,7 @@ npm run release:minor   # x.Y.z → x.(Y+1).0  — new features
 npm run release:major   # X.y.z → (X+1).0.0  — breaking changes
 ```
 
-Each command updates `package.json`, commits, tags, and pushes. GitHub Actions then runs tests, packages the `.vsix`, attaches it to a GitHub Release and publishes to Open VSX. The VS Code Marketplace upload is manual, see [PUBLISHING.md](PUBLISHING.md).
+Each command updates `package.json`, commits, tags, and pushes. GitHub Actions then runs tests, packages the `.vsix`, attaches it to a GitHub Release and publishes the same file to Open VSX and the VS Code Marketplace through trusted publishing, with no stored token. See [PUBLISHING.md](PUBLISHING.md).
 
 ## Contributing
 

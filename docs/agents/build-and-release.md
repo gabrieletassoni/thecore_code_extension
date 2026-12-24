@@ -8,7 +8,6 @@
 npm run build    # esbuild with sourcemaps → out/main.js
 npm run watch    # esbuild in watch mode
 npm run package  # vsce package → .vsix
-npm run deploy   # vsce publish to the VS Code Marketplace (manual, needs VSCE_PAT; see PUBLISHING.md)
 ```
 
 ## Release Process
@@ -23,16 +22,15 @@ npm run release:minor   # x.Y.z → x.(Y+1).0  — new features
 npm run release:major   # X.y.z → (X+1).0.0  — breaking changes
 ```
 
-Rename `CHANGELOG.md`'s top `## [Unreleased]` heading (only that one, never a replace-all) to the new version and commit it first; `test/changelog.test.js` fails on a repeated version heading. Each command runs `npm version <level>` (updates `package.json` and `package-lock.json`, commits as `chore(release): X.Y.Z` via `.npmrc`'s `message`, creates the tag) then `git push --follow-tags`. GitHub Actions then: runs tests → packages the `.vsix` → creates the GitHub Release with it → publishes to Open VSX (`npx ovsx publish`). **It does not publish to the VS Code Marketplace**: that is a deliberate manual stop, `VSCE_PAT=<PAT> npm run deploy` from the same commit or an upload of the release's `.vsix` (3.11.0 reached Open VSX automatically; the Marketplace keeps the previous version until someone publishes by hand).
+Rename `CHANGELOG.md`'s top `## [Unreleased]` heading (only that one, never a replace-all) to the new version and commit it first; `test/changelog.test.js` fails on a repeated version heading. Each command runs `npm version <level>` (updates `package.json` and `package-lock.json`, commits as `chore(release): X.Y.Z` via `.npmrc`'s `message`, creates the tag) then `git push --follow-tags`. GitHub Actions then: runs `npm audit` and the tests → packages the `.vsix` once → creates the GitHub Release with it → publishes the same file to Open VSX (`ovsx publish --trusted-publishing`) → publishes it to the VS Code Marketplace (`vsce publish --oidc --packagePath`). `test/releaseWorkflow.test.js` holds that order, the permissions and the absence of stored tokens.
 
 ### Why no `v` prefix on tags
 
 `.npmrc` sets `tag-version-prefix=` (empty). Tags are `3.1.6` to match the CI trigger pattern `[0-9]+.[0-9]+.[0-9]+`.
 
-### Secrets
+### Credentials: none stored
 
-- `OVSX_PAT` — GitHub repository secret, an Open VSX access token; the workflow's only publish credential.
-- `VSCE_PAT` — an Azure DevOps PAT with Marketplace → Manage scope, used only for the manual `npm run deploy`. Keep it out of the repository and out of the workflow.
+The job has `id-token: write` (the workflow grants nothing else by default) and both registries exchange its GitHub OIDC token for a credential that lasts minutes. Open VSX and the Marketplace trust the workflow by file name, `main.yml`, with no environment: renaming the file or adding an environment needs a new registration (`PUBLISHING.md`). Open VSX requires trusted publishing (no token fallback), so an unregistered workflow turns the run red. The repository holds no `OVSX_PAT`/`VSCE_PAT` and no npm script publishes from a terminal.
 
 ## Dependencies
 
@@ -45,7 +43,9 @@ No runtime dependencies: `out/main.js` bundles only this repo's code.
 | `esbuild` | dev | Fast bundler |
 | `eslint` | dev | Linting (`npm run lint`, clean: `ecmaVersion: "latest"`, `out/` ignored, unused `_`-prefixed args allowed) |
 | `prettier` | dev | Formatting |
-| `@vscode/vsce` | dev | Extension packaging/publishing |
+| `@vscode/vsce` | dev | Packaging, and Marketplace publishing (`--oidc`, 4.x) |
+| `ovsx` | dev | Open VSX publishing (`--trusted-publishing`, 1.5+) |
+| `js-yaml` | dev | Reads the release workflow in `test/releaseWorkflow.test.js` |
 
 ## VSIX Packaging
 

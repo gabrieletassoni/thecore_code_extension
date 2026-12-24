@@ -21,9 +21,10 @@
 │   ├── checkPractices.test.js
 │   ├── extension.test.js     # Registration, package.json, what must not come back
 │   ├── changelog.test.js     # One CHANGELOG heading per version (#48)
+│   ├── releaseWorkflow.test.js # main.yml: order, permissions, one .vsix, no stored token
 │   └── libs/os.test.js
 ├── .github/workflows/ci.yml   # Pull requests, release/3, nightly: npm audit, lint, tests, package
-├── .github/workflows/main.yml # On a version tag: npm audit, tests, .vsix, GitHub Release, Open VSX
+├── .github/workflows/main.yml # On a version tag: npm audit, tests, .vsix, GitHub Release, Open VSX, Marketplace (trusted publishing, no token)
 ├── .devcontainer/            # This repo's own dev container
 ├── .vscode/  assets/logo.png  package.json  .eslintrc.json  .mocharc.yml  jsconfig.json
 ├── .npmrc                    # tag-version-prefix= : tags are "3.1.6", not "v3.1.6"
