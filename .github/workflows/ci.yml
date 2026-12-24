@@ -1,0 +1,50 @@
+name: CI
+
+# Every pull request and every push to release/3, plus each night: an advisory published after the last
+# push turns the nightly run red. All steps block.
+on:
+  pull_request:
+  push:
+    branches:
+      - release/3
+  schedule:
+    - cron: '30 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Use Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Development tools included: they build and publish the extension
+      - name: No known advisory
+        run: npm audit
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Tests
+        run: npm test
+
+      - name: Package
+        run: npm run package

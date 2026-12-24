@@ -48,10 +48,12 @@ docs/adr/  docs/agents/  GLOSSARY.md  PUBLISHING.md  CHANGELOG.md
 
 ```bash
 npm test             # Mocha unit tests (no VS Code process needed)
-npm run lint         # ESLint (CI doesn't run it)
+npm run lint         # ESLint
 npm run test:vscode  # Full VS Code integration tests
 npm run build        # esbuild → out/main.js
 ```
+
+CI (`.github/workflows/ci.yml`: pull requests, pushes to `release/3`, nightly) blocks on `npm audit`, lint, tests and packaging. npm only: never commit a `yarn.lock` (`docs/agents/security-scanning.md`).
 
 Command tests run on a Workspace on disk (`test/helpers/makeWorkspace.js`) with only the shell and the prompts stubbed.
 

@@ -13,7 +13,7 @@
 **Run tests** (mocha 12: Node 20.19+ or 22.12+; CI runs Node 24, the devcontainer's `lts` Node 26 works too — mocha 10 did not start on Node 26, #49; `engines.node` `>=20` is the extension's runtime floor, running the tests needs 20.19+):
 ```bash
 npm test          # Mocha unit tests (no VS Code process needed)
-npm run lint      # ESLint, not run by CI
+npm run lint      # ESLint
 npm run test:vscode  # Full VS Code integration tests
 ```
 
