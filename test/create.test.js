@@ -77,6 +77,15 @@ for (const { file, command } of [
             for (const bad of ['-x', 'a b', 'a;b', '$(x)', '`x`']) assert.ok(owner(bad), bad);
         });
 
+        it('says which server a plain owner is on', async () => {
+            for (const [forge, server] of [['GitHub', 'GitHub'], ['GitLab', 'the Workspace\'s own GitLab server']]) {
+                const stubs = [answerPicks(forge), answerInputs('new_one', '')];
+                await perform(makeCtx());
+                assert.ok(stubs[1].secondCall.args[0].prompt.includes(server), forge);
+                stubs.forEach(stub => stub.restore());
+            }
+        });
+
         it('shows the tool\'s error', async () => {
             const ctx = makeCtx();
             ctx.exec.rejects(new Error('Command failed: thecore-workspace\nthecore-workspace: gh is not logged in\n'));

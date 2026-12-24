@@ -31,7 +31,9 @@ devcontainer).
 - **Name**: the tool's own rule (`[a-z][a-z0-9_-]*`), checked while typing.
 - **Forge**: "The Workspace's forge" sends no flag, so the tool reads `WORKSPACE.md` or the umbrella's
   own remote. GitHub or GitLab sends `--forge`, plus `--owner` when the next prompt is filled in; the
-  tool requires an owner when the Workspace itself is on the other forge.
+  tool requires an owner when the Workspace itself is on the other forge. The tool looks for a plain
+  GitLab group on the Workspace's own server when the Workspace is on GitLab, else on `$GITLAB_HOST` or
+  gitlab.com; a URL names any other server. The prompt says so (`OWNER_PROMPTS`): keep it true.
 
 Everything else (generation, git, CI, forge project and protections, submodule, databases, private by
 default) is the tool's. Its other options (`--public`, `--licence`, `--summary`…) are terminal only:
@@ -46,9 +48,11 @@ Target and the app to run from:
 1. **Target.** The clicked folder's own repo: `apps/<app>`, an app checkout in `worktrees/<name>`, or
    `atoms/<atom>` (never its `test/dummy`). Clicked elsewhere in the Workspace, or from the Command
    Palette, the user picks one of its apps and ATOMs; a single one is taken without asking. Outside a
-   Workspace, the open folder when it is a host app.
+   Workspace, the open folder when it is a host app. A folder under any `vendor/submodules/<x>` is
+   refused with a message pointing to `atoms/`: it would otherwise work on the host app around it.
 2. **Host app.** An app runs its own generators. An ATOM's bundle doesn't have `thecore_generators`,
-   so they run from a host app of the Workspace with `--atom=<atom>`; with several apps the user picks.
+   so they run from a host app of the Workspace with `--atom=<atom>`; with several apps the user picks,
+   with none the command is refused.
 3. **`thecore_generators` guard** (`libs/thecoreGeneratorsGuard.js`). Without the gem in the app's
    Gemfile, `rails g model|migration` silently falls back to plain Rails and the `thecore:*` ones don't
    exist. A warning offers "Add & Bundle Install" (`gem "thecore_generators", "~> 3.24"` in the

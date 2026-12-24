@@ -10,7 +10,7 @@ The extension becomes a thin front end over a Thecore Workspace: no templates, n
 
 ### Changed
 - "Create an App" and "Create an ATOM" ask for the name and the forge, then run `thecore-workspace add-app --new` / `add-atom --new` in the open Workspace.
-- "Add a Model", "Add a DB Migration", the three action commands and "Check Practices" work on an app (`apps/`, `worktrees/`) or ATOM (`atoms/`) of the Workspace: the clicked one, else one picked from a list (also from the Command Palette). An ATOM's generators run from a host app of the Workspace, picked when there are several. `vendor/submodules/` is no longer looked at.
+- "Add a Model", "Add a DB Migration", the three action commands and "Check Practices" work on an app (`apps/`, `worktrees/`) or ATOM (`atoms/`) of the Workspace: the clicked one, else one picked from a list (also from the Command Palette). An ATOM's generators run from a host app of the Workspace, picked when there are several. A folder under `vendor/submodules/` is refused, pointing to `atoms/`.
 - The `thecore_generators` guard adds `"~> 3.24"`, the first version that finds ATOMs in the Workspace's `atoms/`.
 - A failed command's dialog shows the last line of its error; the output channel also shows what it printed.
 
@@ -19,7 +19,7 @@ The extension becomes a thin front end over a Thecore Workspace: no templates, n
 
 ### Removed
 - "Setup Devcontainer" (the Workspace's devcontainer comes from `thecore-workspace new`/`update`), the `templates/` folder, the headless `thecore` CLI, whose only command it was, and the never registered "Release App".
-- The runtime dependencies `commander`, `js-yaml` and `lodash`.
+- The runtime dependencies `commander`, `js-yaml` and `lodash`, and the development dependency `jsonc-parser`.
 
 ## [3.15.1]
 

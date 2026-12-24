@@ -36,7 +36,7 @@ docs/adr/  docs/agents/  GLOSSARY.md  PUBLISHING.md  CHANGELOG.md
 - Commands: everything after `ctx.show()` in one `try/catch` (nothing awaits `perform`); inputs via `runner.input()`/`runner.pick()`, never `vscode.window.showInputBox` directly; null means dismissed, stop silently. Register new commands in `extension.js` and `package.json` (`contributes.commands`/`menus`).
 - Never read `vscode.workspace.workspaceFolders` in a command: use `chooseTarget()` or `libs/workspaceContext.js`. Main-app actions live in `config/*_actions`, never `lib/` (`docs/adr/0001-main-app-actions-live-in-config.md`).
 - Shelled `rails g` calls always pass `--non-interactive`, plus `--atom=<name>` for an ATOM, and run in a host app's root. Restrict every value put in a shell command with a pattern.
-- User-visible messages go through `ctx.log` (emoji prefixes `✅ ❌ ⌛ 📝`), `ctx.succeed` and `ctx.fail`, never `console.log`.
+- User-visible messages go through `ctx.log` (emoji prefixes `🔍 ✅ ❌ ⚠️ ⌛ 📝`), `ctx.succeed` and `ctx.fail`, never `console.log`.
 - `ctx.exec` rejects on non-zero exit; only `checkPractices.js` uses `ctx.execAllowNonZero`.
 - Naming: command files `camelCase`; model names `PascalCase` (`isPascalCase()`).
 

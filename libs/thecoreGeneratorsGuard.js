@@ -12,7 +12,7 @@ const GEM_LINE = 'gem "thecore_generators", "~> 3.24"';
 const ACTION_LABEL = 'Add & Bundle Install';
 
 const WARNING_MESSAGE =
-    'thecore_generators is missing from this app\'s Gemfile. Without it, `rails generate model`/`migration` silently ' +
+    'thecore_generators is missing from this host app\'s Gemfile. Without it, `rails generate model`/`migration` silently ' +
     'fall back to plain Rails behavior (no ATOM-aware file placement, no inverse-association wiring), and the ' +
     '`thecore:*` generators and `rails thecore:check_practices` don\'t exist.';
 
@@ -58,4 +58,4 @@ async function ensureThecoreGenerators(ctx, appDir) {
     return true;
 }
 
-module.exports = { ensureThecoreGenerators, insertGemIntoDevelopmentGroup, ACTION_LABEL };
+module.exports = { ensureThecoreGenerators };
