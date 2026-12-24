@@ -41,7 +41,7 @@ Command tests call `perform(ctx)` on a Workspace on disk (`test/helpers/makeWork
 
 ### checkPractices — Diagnostic Audit Command
 
-`checkPractices.js` is the only command that produces VS Code diagnostics rather than generating files — and, since thecore_code_extension#38, a thin wrapper over `rails thecore:check_practices` like the four generator commands are over their own `rails g`/`rails generate` invocations. It performs **no** filesystem scanning, marker checking, or template comparison itself. Key patterns:
+`checkPractices.js` is the only command that produces VS Code diagnostics rather than generating files — and, since thecore_code_extension#38, a thin wrapper over `rails thecore:check_practices` like the five generator commands are over their own `rails g`/`rails generate` invocations. It performs **no** filesystem scanning, marker checking, or template comparison itself. Key patterns:
 
 - Shells out to `bundle install && rails thecore:check_practices -- --json[ --atom=<name>]` via `ctx.execAllowNonZero` (not `ctx.exec` — the rake task exits non-zero whenever an error-severity violation remains (warnings alone exit 0 since thecore_generators 3.21.0), which is its normal reporting convention, not a failure; see `libs/os.js`'s `execShellAllowNonZero` doc comment).
 - Parses the JSON payload out of the captured stdout (`extractJson`, scanning backward for the last line that both parses and has the expected `violations` array shape — a real invocation prints Rails/RailsAdmin boot noise to stdout before the payload).

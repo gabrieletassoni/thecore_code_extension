@@ -86,7 +86,9 @@ describe('target of a generator command', () => {
 
     for (const [title, options, folder, message] of [
         ['a folder of atoms/ without a gemspec', { apps: ['one'] }, 'atoms/x', 'not an ATOM'],
-        ['an ATOM name the shell would interpret', { apps: ['one'], atoms: ['a$(x)'] }, 'atoms/a$(x)', 'not an ATOM'],
+        ['an ATOM name the shell would interpret', { apps: ['one'], atoms: ['a$(x)'] }, 'atoms/a$(x)', 'folder name'],
+        ['an ATOM in an app\'s vendor/submodules/', { apps: ['one'] }, 'apps/one/vendor/submodules/x/app', 'atoms/x'],
+        ['an ATOM in the Workspace\'s vendor/submodules/', { apps: ['one'] }, 'vendor/submodules/x', 'atoms/x'],
         ['a folder of apps/ that is no Rails app', { atoms: ['a'] }, 'apps/x', 'not a host app'],
         ['an ATOM in a Workspace without host apps', { atoms: ['a'] }, 'atoms/a', 'none in apps/'],
         ['an empty Workspace', {}, '', 'No host app or ATOM here'],
@@ -99,6 +101,16 @@ describe('target of a generator command', () => {
             assert.ok(error.firstCall.args[0].includes(message), error.firstCall.args[0]);
         });
     }
+
+    it('refuses a folder under vendor/submodules/ of a host app open outside any Workspace', async () => {
+        setup({ marker: false });
+        ws.write('config/application.rb');
+        ws.write('Gemfile', 'gem "thecore_generators"\n');
+        const ctx = await run(ws.path('vendor/submodules/x/lib'));
+        assert.ok(!ctx.exec.called);
+        assert.ok(error.firstCall.args[0].includes('vendor/submodules/x'), error.firstCall.args[0]);
+        assert.ok(error.firstCall.args[0].includes('atoms/'), error.firstCall.args[0]);
+    });
 
     it('refuses when no folder is open', async () => {
         setup({});

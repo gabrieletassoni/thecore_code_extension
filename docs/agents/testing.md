@@ -1,6 +1,6 @@
 # Testing
 
-> Moved verbatim from `CLAUDE.md` on 2026-11-11 (test rules, framework, test infrastructure, Mocha config). `CLAUDE.md` points here; keep this file accurate whenever the behaviour it describes changes.
+> `CLAUDE.md` points here; keep this file accurate whenever the behaviour it describes changes.
 
 ## Testing
 

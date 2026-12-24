@@ -5,10 +5,10 @@
 | Module | What it gives |
 |---|---|
 | `executionContext.js` | `ExecutionContext`, one per invocation: `ctx.folder` (the clicked folder's path or null), `ctx.log`, `ctx.show`, `ctx.succeed(msg)` / `ctx.fail(msg)` (channel and dialog), `ctx.exec(cmd, cwd)`, `ctx.execAllowNonZero(cmd, cwd)` |
-| `workspaceContext.js` | the Workspace layout, read only: `openFolders()`, `workspaceRootOf(dir)`, `hostApps(root)`, `targets(folder)` → `Target`s (`kind`, `isAtom`, `dir`, `name`, `label`, `workspaceRoot`, `actionFile(kind, name)`) |
-| `generatorTarget.js` | `chooseTarget(ctx, runner)` → `{ target, appDir, atomFlag }` or null: Target, host app and `thecore_generators` guard |
+| `workspaceContext.js` | the Workspace layout, read only: `openFolders()`, `workspaceRootOf(dir)`, `hostApps(root)`, `targets(folder)` → `Target`s (`kind`, `isAtom`, `atomFlag`, `dir`, `name`, `label`, `workspaceRoot`, `actionFile(kind, name)`) |
+| `generatorTarget.js` | `chooseTarget(ctx, runner)` → `{ target, appDir }` or null: Target, host app and `thecore_generators` guard |
 | `generatorCommand.js` | `recordCommand('model')`, `actionCommand('root')`: a `perform(ctx)` over one `rails g` generator |
-| `createCommand.js` | `createCommand({ command, what })`: a `perform(ctx)` over `thecore-workspace <command> --new` |
+| `createCommand.js` | `createCommand({ command, what, nameHint })`: a `perform(ctx)` over `thecore-workspace <command> --new` |
 | `commandRunner.js` | `CommandRunner`: `input({ prompt, placeHolder, validate, optional })`, `pick({ items, placeHolder })`; null when dismissed |
 | `thecoreGeneratorsGuard.js` | `ensureThecoreGenerators(ctx, appDir)`, false when the user declined |
 | `check.js` | pure predicates: `commandExistence`, `isPascalCase`, `hasGemspec`, `isFile`, `hasThecoreGenerators` |
