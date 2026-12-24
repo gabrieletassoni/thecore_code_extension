@@ -54,9 +54,10 @@ describe('Release workflow (.github/workflows/main.yml)', () => {
             assert.strictEqual(steps.indexOf(step), steps.length - 1);
         });
 
-        it('cannot fail the run, and a failure leaves a warning naming the manual upload', () => {
-            assert.strictEqual(step['continue-on-error'], true);
-            assert.match(step.run, /::warning[^\n]*upload[^\n]*marketplace\.visualstudio\.com\/manage/i);
+        // The 3.16.1 trial was accepted (thecore_devcontainer#110): a refusal is now a failed release
+        it('fails the run when the Marketplace refuses it, like Open VSX', () => {
+            assert.notStrictEqual(step['continue-on-error'], true);
+            assert.strictEqual(step.run.trim(), 'npx vsce publish --oidc --packagePath "$VSIX"');
         });
     });
 

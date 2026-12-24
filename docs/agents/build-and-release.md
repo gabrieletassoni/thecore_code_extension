@@ -30,7 +30,7 @@ Rename `CHANGELOG.md`'s top `## [Unreleased]` heading (only that one, never a re
 
 ### Credentials: none stored
 
-The job has `id-token: write` (the workflow grants nothing else by default) and both registries exchange its GitHub OIDC token for a credential that lasts minutes. Open VSX and the Marketplace trust the workflow by file name, `main.yml`, with no environment: renaming the file or adding an environment needs a new registration (`PUBLISHING.md`). Open VSX requires trusted publishing (no token fallback), so an unregistered workflow turns the run red. The repository holds no `OVSX_PAT`/`VSCE_PAT` and no npm script publishes from a terminal.
+The job has `id-token: write` (the workflow grants nothing else by default) and both registries exchange its GitHub OIDC token for a credential that lasts minutes. Open VSX and the Marketplace trust the workflow by file name, `main.yml`, with no environment: renaming the file or adding an environment needs a new registration (`PUBLISHING.md`). Open VSX requires trusted publishing (no token fallback) and `vsce --oidc` never falls back to a token, so a registry that refuses the workflow turns the run red. The repository holds no `OVSX_PAT`/`VSCE_PAT` and no npm script publishes from a terminal.
 
 ## Dependencies
 
