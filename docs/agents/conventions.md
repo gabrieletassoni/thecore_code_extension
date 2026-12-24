@@ -1,64 +1,49 @@
 # Conventions
 
-> Moved verbatim from `CLAUDE.md` on 2026-11-11 (command structure skeleton, naming, logging, error handling). `CLAUDE.md` points here; keep this file accurate whenever the behaviour it describes changes.
+> `CLAUDE.md` points here; keep this file accurate whenever the behaviour it describes changes.
 
 ## Conventions
 
 ### Command Structure
 
-Every command follows this pattern:
+`extension.js` never awaits `perform`, so it must not reject: everything after `ctx.show()` goes in a
+`try` (see `libs/createCommand.js`).
 
 ```js
 async function perform(ctx) {
-    // 1. Workspace-null guard (before ctx.show)
-    if (!ctx.workspace) { vscode.window.showErrorMessage('Please right click...'); return; }
-
     ctx.show();
-    ctx.log('Starting operation...');
-
-    const runner = new CommandRunner(ctx);
-    const showErr = msg => vscode.window.showErrorMessage(msg);
-
-    // 2. Guard checks via runner
-    if (!runner.check(ctx.check.workspaceExists(), showErr)) return;
-
     try {
-        // 3. Remaining checks + inputs + logic
-        if (!runner.check(ctx.check.isDir(...), showErr)) return;
+        const runner = new CommandRunner();
         const name = await runner.input({ prompt: '...', validate: v => ... });
-        if (!name) return;
+        if (!name) return;                       // dismissed: stop silently
 
-        // 4. Actual work
-        await ctx.exec(...);
-        ctx.write.textFile(...);
-        vscode.window.showInformationMessage('Success!');
+        await ctx.exec(`some-tool ${name}`, dir); // values restricted by a pattern first
+        ctx.succeed('...');
     } catch (error) {
-        ctx.log(`❌ ...`);
-        vscode.window.showErrorMessage(`...`);
+        ctx.fail(`...: ${reasonOf(error)}`);
     }
 }
 ```
 
 ### Naming
 
-- **Command files:** `camelCase` (e.g., `addModel.js`, `setupDevContainer.js`)
+- **Command files:** `camelCase` (e.g., `addModel.js`, `checkPractices.js`)
 - **Model names (user input):** must be `PascalCase` — validated via `isPascalCase()`
 - **ATOM gemspec:** `<atom-name>.gemspec` or `<atom_name>.gemspec` (handled by `hasGemspec`)
 
 ### Logging
 
 Every user-visible operation logs to the `ExecutionContext` output channel via `ctx.log(msg)`. Use emoji prefixes:
-- `❓️` — checking/validating
+- `🔍` — looking for or checking something
 - `✅` — success
 - `❌` — error/failure
+- `⚠️` — a warning: the command can go on
 - `⌛` — running a command
 - `📝` — writing a file
-- `📄` — moving/creating a file
 
-Never use `console.log` for user output. Never pass `outputChannel` to `check.js` or `configs.js` functions.
+Never use `console.log` for user output. Never pass `outputChannel` to `check.js` functions.
 
 ### Error Handling
 
-- Commands use `runner.check(result, showErr)` for guard checks — it calls `showErr` and returns `false` on failure.
-- Commands use a top-level `try/catch` around I/O operations.
-- `execShell` rejects on non-zero exit codes — except `execShellAllowNonZero`/`ctx.execAllowNonZero`, used only by `checkPractices.js`, which doesn't (see `libs/os.js` and the `checkPractices` section in `docs/agents/commands.md`).
+- A guard that fails throws an `Error` whose message the user can act on; the command's one `catch` shows it with `ctx.fail`.
+- `ctx.exec` rejects on a non-zero exit; only `checkPractices.js` uses `ctx.execAllowNonZero` (`docs/agents/commands.md`).

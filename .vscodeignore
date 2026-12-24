@@ -3,7 +3,6 @@
 out/test/**
 src/**
 .gitignore
-.yarnrc
 .npmrc
 vsc-extension-quickstart.md
 **/tsconfig.json
@@ -14,8 +13,8 @@ node_modules/**
 extension.js
 tests/**
 test/**
-bin/**
 .github/**
+.devcontainer/**
 .agents/**
 .claude/**
 AGENTS.md

@@ -1,6 +1,4 @@
 const exec = require('child_process').exec;
-const fs = require('fs');
-const path = require('path');
 
 /**
  * Shared implementation behind execShell/execShellAllowNonZero - both stream progress dots to
@@ -23,14 +21,17 @@ const runShell = (cmd, workingDirectory, outputChannel, shouldReject) =>
             outputChannel.append('.');
         }, 800);
 
-        exec(cmd, { cwd: workingDirectory }, (err, out) => {
+        // Node kills the command beyond maxBuffer, 1 MiB by default: a new app's output can pass it.
+        exec(cmd, { cwd: workingDirectory, maxBuffer: 256 * 1024 * 1024 }, (err, out, stderr) => {
             outputChannel.appendLine("\n Command finished, collecting output:");
             clearInterval(interval);
 
             if (shouldReject(err, out)) {
+                if (out) outputChannel.appendLine(out);
                 outputChannel.appendLine(` ❌ ${err}`);
                 return reject(err);
             }
+            if (stderr) outputChannel.appendLine(stderr);
             outputChannel.appendLine(` ✅ ${out}`);
             return resolve(out);
         });
@@ -63,14 +64,9 @@ const execShell = (cmd, workingDirectory, outputChannel) =>
  * exit - resolves with whatever stdout was produced, leaving it to the
  * caller to validate the payload's shape.
  *
- * Deliberately a separate function rather than a behavior change to
- * `execShell` itself: every other caller (addModel.js, addMigration.js,
- * addRootAction.js, addMemberAction.js, ...) relies on `execShell` rejecting
- * on a genuine `rails g` failure (a refused run - invalid name or `--atom` -
- * exits 1 since thecore_generators 3.21.0 - or a real Ruby syntax error, which also
- * exits non-zero and prints output) to show that failure as an error rather
- * than a false "success" - changing that behavior process-wide would be a
- * regression for all of them, not just a fix for this one caller.
+ * Deliberately a separate function rather than a behavior change to `execShell` itself: every
+ * other command relies on `execShell` rejecting on a real failure (a refused `rails g`, a
+ * `thecore-workspace` error).
  *
  * @param {string} command - The command to execute.
  * @param {string} workingDirectory - The working directory where the command will be executed.
@@ -80,34 +76,16 @@ const execShellAllowNonZero = (cmd, workingDirectory, outputChannel) =>
     runShell(cmd, workingDirectory, outputChannel, (err, out) => !!err && !out);
 
 /**
- * Creates a directory recursively.
- *  
- * @param {string} dir - The directory to create.
- * @param {vscode.OutputChannel} outputChannel - The output channel where the stdout and stderr will be redirected.
- * 
- * @returns {void}
- * 
- **/
-const mkDirP = (dir, outputChannel) => {
-    if (!fs.existsSync(dir)) {
-        fs.mkdirSync(dir, { recursive: true }, (err) => {
-            if (err) {
-                outputChannel.appendLine(` ❌ Error creating the ${dir} directory: ${err.message}`);
-                throw err;
-            }
-        });
-            
-        // Directory created successfully, create an empty .keep file inside it if it's not already present
-        const keepFile = path.join(dir, '.keep');
-        if (!fs.existsSync(keepFile)) {
-            fs.writeFileSync(keepFile, '');
-        }
-        outputChannel.appendLine(` ✅ ${dir} directory created successfully.`);
-    }
-}
+ * Why a command failed, in one line for a dialog: a failed `exec` error's message is the command
+ * followed by its whole stderr, whose last line says what went wrong.
+ */
+const reasonOf = (error) => {
+    const lines = String(error.message).split('\n').map(line => line.trim()).filter(Boolean);
+    return lines[lines.length - 1] || 'see the output window.';
+};
 
 module.exports = {
     execShell,
     execShellAllowNonZero,
-    mkDirP
-}
+    reasonOf
+};

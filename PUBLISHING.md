@@ -32,12 +32,14 @@ A release goes to three places:
    ```
 
    Each runs `npm version <level>`, which updates `package.json` and `package-lock.json`, commits, and creates the tag. Then it runs `git push --follow-tags`. The tag has no `v` prefix (`3.12.0`), because `.npmrc` sets `tag-version-prefix=` and the workflow only triggers on `[0-9]+.[0-9]+.[0-9]+`. A `v3.12.0` tag would not trigger it.
-3. The workflow runs the tests, packages the `.vsix`, creates the GitHub Release and publishes to Open VSX. Check that the run is green. Open VSX can take a few minutes to show the new version.
+3. The workflow runs `npm audit` and the tests, packages the `.vsix`, creates the GitHub Release and publishes to Open VSX. Check that the run is green. Open VSX can take a few minutes to show the new version.
 4. Publish to the VS Code Marketplace by hand, from the same commit:
 
    ```bash
    VSCE_PAT=<your Azure DevOps PAT> npm run deploy   # vsce publish
    ```
+
+   Or download the `.vsix` from the GitHub release and upload it on [marketplace.visualstudio.com/manage](https://marketplace.visualstudio.com/manage) (*Update* on the extension).
 
    The Marketplace rejects a version it already has, so this only works once per version.
 

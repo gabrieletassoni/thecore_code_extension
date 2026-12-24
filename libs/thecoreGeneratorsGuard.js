@@ -1,46 +1,51 @@
 'use strict';
 
 const fs = require('fs');
+const path = require('path');
 const vscode = require('vscode');
-const { insertGemIntoDevelopmentGroup } = require('./configs');
+const { hasThecoreGenerators } = require('./check');
 
-// Keep this version constraint in sync with the thecore_generators release this extension is
-// tested against — see docs/adr/0002-thecore-generators-gem-and-generator-hook-mechanism.md,
-// docs/adr/0004-check-practices-structured-output-and-action-generator-resequencing.md, and
-// docs/adr/0006-atom-generator-dual-ci-manual-submodule-wiring-collection-action-reuses-existing-infra.md
-// in the thecore repo. Bumped to ~> 3.10 (thecore_code_extension#40): 3.10.0 is the first version
-// carrying thecore:atom (thecore_generators#20), which createATOM.js now depends on existing at
-// all, not just behaving correctly — same reasoning as the earlier ~> 3.6 bump for
-// thecore:root_action/thecore:member_action/thecore:check_practices (thecore_generators#11-14).
-// Bumped to ~> 3.19 (thecore_code_extension#52): 3.19.0 is the first thecore:atom with --with,
-// which createATOM.js sends; an older one drops the unknown option silently.
-const GEM_LINE = 'gem "thecore_generators", "~> 3.19"';
+// 3.24 is the first thecore_generators that finds ATOMs in the Workspace's atoms/ (`--atom=NAME`);
+// an older one looks in vendor/submodules/ and refuses.
+const GEM_LINE = 'gem "thecore_generators", "~> 3.24"';
 
 const ACTION_LABEL = 'Add & Bundle Install';
 
 const WARNING_MESSAGE =
-    'thecore_generators is missing from this app\'s Gemfile. Without it, `rails generate model`/`migration`/' +
-    '`thecore:root_action`/`thecore:member_action`/`thecore:collection_action` and `rails thecore:check_practices` silently fall back to ' +
-    'plain, un-hooked Rails behavior (or fail outright, for the thecore:*-namespaced ones) — no ATOM-aware ' +
-    'file placement, no default-first concerns, no inverse-association wiring, no action scaffolding, no ' +
-    'practices audit — with no other indication anything is wrong.';
+    'thecore_generators is missing from this host app\'s Gemfile. Without it, `rails generate model`/`migration` silently ' +
+    'fall back to plain Rails behavior (no ATOM-aware file placement, no inverse-association wiring), and the ' +
+    '`thecore:*` generators and `rails thecore:check_practices` don\'t exist.';
+
+// Matches a literal `group :development do ... end` block (not `group :development, :test do`,
+// which loads in the test env too: thecore_generators must stay dev-only, thecore's ADR 0002).
+// Non-greedy so a Gemfile with several `do...end` blocks after this one doesn't get swallowed.
+const DEVELOPMENT_GROUP_REGEX = /group :development do\n([\s\S]*?)\nend/;
+
+// Reuses an existing bare `group :development do` block (Rails' own default Gemfile ships one),
+// else adds one at the end of the file.
+function insertGemIntoDevelopmentGroup(gemfileContent, gemLine) {
+    const match = gemfileContent.match(DEVELOPMENT_GROUP_REGEX);
+    if (match) {
+        const [fullBlock, blockBody] = match;
+        const patchedBlock = `group :development do\n${blockBody}\n  ${gemLine}\nend`;
+        return gemfileContent.replace(fullBlock, () => patchedBlock);
+    }
+    const separator = gemfileContent.endsWith('\n') ? '' : '\n';
+    return `${gemfileContent}${separator}\ngroup :development do\n  ${gemLine}\nend\n`;
+}
 
 /**
- * Shown by addModel.js/addMigration.js/addRootAction.js/addMemberAction.js/addCollectionAction.js/checkPractices.js
- * after their existing guard checks pass and ctx.check.hasThecoreGenerators(gemfilePath) came
- * back not-ok, and before shelling out to `rails`. Only on explicit confirmation does it patch
- * the Gemfile (inside a
- * `group :development do ... end` block — thecore_generators is dev-tooling only, never a
- * runtime dependency) and run `bundle install`. Dismissing/cancelling the prompt aborts the
- * caller entirely: it returns false, and callers must not proceed to `rails generate` on false.
+ * Makes sure the host app at `appDir` has thecore_generators in its Gemfile. When it doesn't, only
+ * an explicit confirmation adds it (in a `group :development` block) and runs `bundle install`.
  *
- * @param {import('./executionContext').ExecutionContext} ctx
- * @param {string} gemfilePath
- * @returns {Promise<boolean>} true if the caller should proceed with the original command
+ * @returns {Promise<boolean>} false when the user dismissed the warning: the caller must stop
  */
-async function confirmAndAddThecoreGenerators(ctx, gemfilePath) {
-    ctx.log('⚠️ thecore_generators is missing from the Gemfile.');
+async function ensureThecoreGenerators(ctx, appDir) {
+    const gemfile = path.join(appDir, 'Gemfile');
+    const content = fs.readFileSync(gemfile, 'utf8');
+    if (hasThecoreGenerators(content)) return true;
 
+    ctx.log('⚠️ thecore_generators is missing from the Gemfile.');
     const choice = await vscode.window.showWarningMessage(WARNING_MESSAGE, ACTION_LABEL);
     if (choice !== ACTION_LABEL) {
         ctx.log('❌ thecore_generators prompt was dismissed; aborting.');
@@ -48,13 +53,9 @@ async function confirmAndAddThecoreGenerators(ctx, gemfilePath) {
     }
 
     ctx.log('📝 Adding thecore_generators to the Gemfile (group :development).');
-    const content = fs.existsSync(gemfilePath) ? fs.readFileSync(gemfilePath, 'utf8') : '';
-    fs.writeFileSync(gemfilePath, insertGemIntoDevelopmentGroup(content, GEM_LINE));
-
-    ctx.log('⌛ Running bundle install.');
-    await ctx.exec('bundle install', ctx.workspace.appRoot());
-
+    fs.writeFileSync(gemfile, insertGemIntoDevelopmentGroup(content, GEM_LINE));
+    await ctx.exec('bundle install', appDir);
     return true;
 }
 
-module.exports = { confirmAndAddThecoreGenerators, GEM_LINE, ACTION_LABEL };
+module.exports = { ensureThecoreGenerators };

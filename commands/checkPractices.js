@@ -1,9 +1,9 @@
 'use strict';
 
 const vscode = require('vscode');
-const path = require('path');
 const { CommandRunner } = require('../libs/commandRunner');
-const { confirmAndAddThecoreGenerators } = require('../libs/thecoreGeneratorsGuard');
+const { chooseTarget } = require('../libs/generatorTarget');
+const { reasonOf } = require('../libs/os');
 
 const SEVERITY_MAP = {
     error: vscode.DiagnosticSeverity.Error,
@@ -67,18 +67,15 @@ function emitDiagnostics(collection, violations, ctx) {
 // call of a given `perform()` invocation) but is passed false for the `--fix` re-invocation:
 // nothing in between the two calls can have changed the Gemfile/lockfile, so re-running
 // `bundle install` a second time in the same audit-then-fix flow would just be wasted work.
-async function runCheckPractices(ctx, isAtom, extraFlags, withBundleInstall = true) {
-    const atomFlag = isAtom ? ` --atom=${ctx.workspace.atomName}` : '';
+async function runCheckPractices(ctx, { target, appDir }, extraFlags, withBundleInstall = true) {
     const bundlePrefix = withBundleInstall ? 'bundle install && ' : '';
-    const command = `${bundlePrefix}rails thecore:check_practices -- --json${atomFlag}${extraFlags}`;
+    const command = `${bundlePrefix}rails thecore:check_practices -- --json${target.atomFlag}${extraFlags}`;
 
-    const output = await ctx.execAllowNonZero(command, ctx.workspace.appRoot());
+    const output = await ctx.execAllowNonZero(command, appDir);
     const data = extractJson(output);
 
     if (!data || !Array.isArray(data.violations)) {
-        const msg = 'Unexpected output from rails thecore:check_practices, cannot go on';
-        ctx.log(`❌ ${msg}, please inspect the output window.`);
-        vscode.window.showErrorMessage(`${msg}, please inspect the output window.`);
+        ctx.fail('Unexpected output from rails thecore:check_practices, cannot go on: see the output window.');
         return null;
     }
 
@@ -86,67 +83,48 @@ async function runCheckPractices(ctx, isAtom, extraFlags, withBundleInstall = tr
 }
 
 async function perform(ctx) {
-    if (!ctx.workspace) {
-        vscode.window.showErrorMessage('Please right click on a folder and select Check Practices.');
-        return;
-    }
-
     ctx.show();
-    ctx.log('🔍 Starting Thecore practices audit...');
-
-    const runner = new CommandRunner(ctx);
-    const showErr = msg => vscode.window.showErrorMessage(msg);
-    if (!runner.check(ctx.check.workspaceExists(), showErr)) return;
-
-    const diagnosticCollection = vscode.languages.createDiagnosticCollection('thecore-practices');
-    diagnosticCollection.clear();
-
-    const isAtom = ctx.workspace.type() === 'atom';
-
     try {
-        // thecore_generators must be present for `rails thecore:check_practices` to exist at
-        // all (see runCheckPractices) — same guard, same placement, as
-        // addModel.js/addMigration.js/addRootAction.js/addMemberAction.js.
-        const gemfilePath = path.join(ctx.workspace.appRoot(), 'Gemfile');
-        if (!ctx.check.hasThecoreGenerators(gemfilePath).ok) {
-            if (!(await confirmAndAddThecoreGenerators(ctx, gemfilePath))) return;
-        }
+        ctx.log('🔍 Starting Thecore practices audit...');
+        const diagnosticCollection = vscode.languages.createDiagnosticCollection('thecore-practices');
+        diagnosticCollection.clear();
 
-        const violations = await runCheckPractices(ctx, isAtom, '');
+        const runner = new CommandRunner();
+        const chosen = await chooseTarget(ctx, runner);
+        if (!chosen) return;
+
+        const violations = await runCheckPractices(ctx, chosen, '');
         if (violations === null) return;
 
         emitDiagnostics(diagnosticCollection, violations, ctx);
 
         if (violations.length === 0) {
-            ctx.log('✅ No violations found.');
-            vscode.window.showInformationMessage('Thecore practices audit complete: no violations found.');
+            ctx.succeed('Thecore practices audit complete: no violations found.');
             return;
         }
 
         const fixable = violations.filter(v => v.fixable);
         if (fixable.length === 0) return;
 
-        const choice = await vscode.window.showQuickPick(
-            ['Yes', 'No'],
-            { placeHolder: `Fix ${fixable.length} fixable issue(s) of ${violations.length} total?` }
-        );
-        if (choice !== 'Yes') return;
+        const fix = await runner.pick({
+            placeHolder: `Fix ${fixable.length} fixable issue(s) of ${violations.length} total?`,
+            items: [{ label: 'Yes', value: true }, { label: 'No', value: false }],
+        });
+        if (!fix) return;
 
         // The rake task applies every fixable violation itself and reports whatever remains in
         // the same pass (see thecore_generators' own ADR 0004) — no separate client-side
         // "apply, then re-scan" round trip needed, and no confirmation of its own on the --fix
         // side: the QuickPick above is the one and only confirmation.
-        const remaining = await runCheckPractices(ctx, isAtom, ' --fix', false);
+        const remaining = await runCheckPractices(ctx, chosen, ' --fix', false);
         if (remaining === null) return;
 
         diagnosticCollection.clear();
         emitDiagnostics(diagnosticCollection, remaining, ctx);
 
-        ctx.log(`✅ Fixes applied; ${remaining.length} violation(s) remain.`);
-        vscode.window.showInformationMessage(`Thecore practices: fixes applied; ${remaining.length} violation(s) remain.`);
+        ctx.succeed(`Thecore practices: fixes applied; ${remaining.length} violation(s) remain.`);
     } catch (error) {
-        ctx.log(`❌ Audit failed: ${error.message}`);
-        vscode.window.showErrorMessage(`Thecore practices audit failed: ${error.message}`);
+        ctx.fail(`Thecore practices audit failed: ${reasonOf(error)}`);
     }
 }
 

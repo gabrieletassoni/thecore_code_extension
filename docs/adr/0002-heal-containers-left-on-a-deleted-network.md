@@ -1,5 +1,7 @@
 # Remove devcontainer containers left on a deleted network before compose starts them
 
+**Status**: superseded on 2026-12-24 (#55). The extension no longer has Setup Devcontainer nor any devcontainer file for apps; the Workspace's devcontainer is thecore_devcontainer's `workspace-template/`.
+
 On 2026-11-09 the devcontainer stopped starting, on every reopen and after a reboot, with:
 
 ```
