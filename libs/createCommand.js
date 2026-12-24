@@ -10,11 +10,21 @@ const NAME = /^[a-z][a-z0-9_-]*$/;
 // An account, a (sub)group path or its URL.
 const OWNER = /^\w[\w.:/-]*$/;
 
+// What the owner prompt says: where thecore-workspace looks for a plain account or group.
+const OWNER_PROMPTS = {
+    github: 'GitHub account or organisation (or its URL) the repo goes under. ' +
+        'Empty: the Workspace\'s own, when the Workspace is on GitHub.',
+    gitlab: 'GitLab group the repo goes under: on the Workspace\'s own GitLab server ($GITLAB_HOST or gitlab.com when ' +
+        'the Workspace is not on GitLab), or its URL for another server. ' +
+        'Empty: the Workspace\'s own group, when the Workspace is on GitLab.',
+};
+
 /**
  * Create App / Create ATOM: ask for the name and the forge, then run
  * `thecore-workspace <command> --new` in the Workspace. Everything else is the tool's.
+ * `what` names the new repo in messages, `nameHint` says what its name is used for.
  */
-function createCommand({ command, what }) {
+function createCommand({ command, what, nameHint }) {
     return async function perform(ctx) {
         ctx.show();
         try {
@@ -28,7 +38,7 @@ function createCommand({ command, what }) {
 
             const runner = new CommandRunner();
             const name = await runner.input({
-                prompt: `Name of the new ${what}: its folder, its repo${what === 'ATOM' ? ' and its gem' : ''}.`,
+                prompt: `Name of the new ${what}: ${nameHint}.`,
                 validate: (v) => NAME.test(v || '') ? null : '❌ Lowercase letters, digits, - and _, starting with a letter.',
             });
             if (!name) return;
@@ -46,7 +56,7 @@ function createCommand({ command, what }) {
             let flags = '';
             if (forge) {
                 const owner = await runner.input({
-                    prompt: 'Account or group (or its URL) the repo goes under. Empty: the Workspace\'s own on this forge.',
+                    prompt: OWNER_PROMPTS[forge],
                     validate: (v) => !v || OWNER.test(v) ? null : '❌ An account, a group path or its URL.',
                     optional: true,
                 });

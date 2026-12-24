@@ -27,7 +27,7 @@ function generatorCommand({ what, collect }) {
             if (!collected) return;
 
             await ctx.exec(
-                `bundle install && rails g ${collected.args}${chosen.atomFlag} --non-interactive`,
+                `bundle install && rails g ${collected.args}${chosen.target.atomFlag} --non-interactive`,
                 chosen.appDir,
             );
             ctx.succeed(`The ${what} ${collected.name} has been added to ${chosen.target.label}.`);

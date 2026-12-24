@@ -67,9 +67,9 @@ function emitDiagnostics(collection, violations, ctx) {
 // call of a given `perform()` invocation) but is passed false for the `--fix` re-invocation:
 // nothing in between the two calls can have changed the Gemfile/lockfile, so re-running
 // `bundle install` a second time in the same audit-then-fix flow would just be wasted work.
-async function runCheckPractices(ctx, { appDir, atomFlag }, extraFlags, withBundleInstall = true) {
+async function runCheckPractices(ctx, { target, appDir }, extraFlags, withBundleInstall = true) {
     const bundlePrefix = withBundleInstall ? 'bundle install && ' : '';
-    const command = `${bundlePrefix}rails thecore:check_practices -- --json${atomFlag}${extraFlags}`;
+    const command = `${bundlePrefix}rails thecore:check_practices -- --json${target.atomFlag}${extraFlags}`;
 
     const output = await ctx.execAllowNonZero(command, appDir);
     const data = extractJson(output);
@@ -84,13 +84,13 @@ async function runCheckPractices(ctx, { appDir, atomFlag }, extraFlags, withBund
 
 async function perform(ctx) {
     ctx.show();
-    ctx.log('🔍 Starting Thecore practices audit...');
-
-    const diagnosticCollection = vscode.languages.createDiagnosticCollection('thecore-practices');
-    diagnosticCollection.clear();
-
     try {
-        const chosen = await chooseTarget(ctx, new CommandRunner());
+        ctx.log('🔍 Starting Thecore practices audit...');
+        const diagnosticCollection = vscode.languages.createDiagnosticCollection('thecore-practices');
+        diagnosticCollection.clear();
+
+        const runner = new CommandRunner();
+        const chosen = await chooseTarget(ctx, runner);
         if (!chosen) return;
 
         const violations = await runCheckPractices(ctx, chosen, '');
@@ -106,11 +106,11 @@ async function perform(ctx) {
         const fixable = violations.filter(v => v.fixable);
         if (fixable.length === 0) return;
 
-        const choice = await vscode.window.showQuickPick(
-            ['Yes', 'No'],
-            { placeHolder: `Fix ${fixable.length} fixable issue(s) of ${violations.length} total?` }
-        );
-        if (choice !== 'Yes') return;
+        const fix = await runner.pick({
+            placeHolder: `Fix ${fixable.length} fixable issue(s) of ${violations.length} total?`,
+            items: [{ label: 'Yes', value: true }, { label: 'No', value: false }],
+        });
+        if (!fix) return;
 
         // The rake task applies every fixable violation itself and reports whatever remains in
         // the same pass (see thecore_generators' own ADR 0004) — no separate client-side
