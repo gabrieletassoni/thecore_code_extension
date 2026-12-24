@@ -20,6 +20,10 @@ The extension becomes a thin front end over a Thecore Workspace: no templates, n
 ### Removed
 - "Setup Devcontainer" (the Workspace's devcontainer comes from `thecore-workspace new`/`update`), the `templates/` folder, the headless `thecore` CLI, whose only command it was, and the never registered "Release App".
 - The runtime dependencies `commander`, `js-yaml` and `lodash`, and the development dependency `jsonc-parser`.
+- `yarn.lock` and `.yarnrc`: npm is the only package manager.
+
+### Security
+- The development tools are up to date, with no known advisory left; a new CI workflow blocks on `npm audit`, lint, tests and packaging, and the release workflow on `npm audit` (#57).
 
 ## [3.15.1]
 

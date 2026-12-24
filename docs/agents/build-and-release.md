@@ -43,7 +43,7 @@ No runtime dependencies: `out/main.js` bundles only this repo's code.
 | `mocha` | dev | Test runner |
 | `sinon` | dev | Stubs/mocks in tests |
 | `esbuild` | dev | Fast bundler |
-| `eslint` | dev | Linting (`npm run lint`, clean: `ecmaVersion: "latest"`, `out/` ignored, unused `_`-prefixed args allowed; not run by CI) |
+| `eslint` | dev | Linting (`npm run lint`, clean: `ecmaVersion: "latest"`, `out/` ignored, unused `_`-prefixed args allowed) |
 | `prettier` | dev | Formatting |
 | `@vscode/vsce` | dev | Extension packaging/publishing |
 
