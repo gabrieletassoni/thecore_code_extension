@@ -14,8 +14,8 @@ node_modules/**
 extension.js
 tests/**
 test/**
-bin/**
 .github/**
+.devcontainer/**
 .agents/**
 .claude/**
 AGENTS.md

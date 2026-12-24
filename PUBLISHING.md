@@ -39,6 +39,8 @@ A release goes to three places:
    VSCE_PAT=<your Azure DevOps PAT> npm run deploy   # vsce publish
    ```
 
+   Or download the `.vsix` from the GitHub release and upload it on [marketplace.visualstudio.com/manage](https://marketplace.visualstudio.com/manage) (*Update* on the extension).
+
    The Marketplace rejects a version it already has, so this only works once per version.
 
 The workflow can also be started by hand (*Actions → Publish GitHub Release → Run workflow*) with a `version` input. It uses that as the release tag, so the tag must already exist and match `package.json`.

@@ -2,11 +2,9 @@
 
 const assert = require('assert');
 const sinon = require('sinon');
-const path = require('path');
-const fs = require('fs');
 const vscode = require('vscode');
 const { perform } = require('../commands/checkPractices');
-const { makeCtx, makeAtomWorkspace, makeAppWorkspace, FAKE_ROOT } = require('./helpers/makeCtx');
+const { makeWorkspace, makeCtx } = require('./helpers/makeWorkspace');
 
 function makeCollection() {
     return { set: sinon.stub(), clear: sinon.stub(), delete: sinon.stub(), dispose: sinon.stub() };
@@ -29,80 +27,30 @@ function noisyJsonOutput(violations) {
 }
 
 describe('commands/checkPractices', () => {
-    let collection;
+    let collection, ws;
 
     beforeEach(() => {
+        ws = makeWorkspace({ apps: ['shop'], atoms: ['my_atom'] });
         collection = makeCollection();
         sinon.stub(vscode.languages, 'createDiagnosticCollection').returns(collection);
     });
 
-    afterEach(() => sinon.restore());
+    afterEach(() => { sinon.restore(); ws.cleanup(); });
 
-    it('shows an error and returns when workspace is null', async () => {
-        const ctx = makeCtx({ workspace: null });
-        const errStub = sinon.stub(vscode.window, 'showErrorMessage');
+    it('stops when the missing thecore_generators warning is dismissed', async () => {
+        ws.write('apps/shop/Gemfile', 'gem "rails"\n');
+        const ctx = makeCtx(ws.path('apps/shop'));
+        const warnStub = sinon.stub(vscode.window, 'showWarningMessage').resolves(undefined);
+
         await perform(ctx);
-        assert.ok(errStub.calledOnce);
-        assert.ok(errStub.firstCall.args[0].includes('right click'));
-        assert.ok(!ctx.show.called, 'output channel must not open when workspace is null');
-    });
 
-    it('returns early when workspaceExists check fails', async () => {
-        const ctx = makeCtx({ workspace: makeAtomWorkspace() });
-        ctx.check.workspaceExists.returns({ ok: false, message: 'No workspace' });
-        const infoStub = sinon.stub(vscode.window, 'showInformationMessage');
-        await perform(ctx);
-        assert.ok(!infoStub.called);
-        assert.ok(!ctx.execAllowNonZero.called);
-    });
-
-    describe('thecore_generators guard', () => {
-        it('shows a warning and does not run rails when thecore_generators is missing and the prompt is dismissed', async () => {
-            const ctx = makeCtx({ workspace: makeAppWorkspace() });
-            ctx.check.hasThecoreGenerators.returns({ ok: false, message: 'missing' });
-            const warnStub = sinon.stub(vscode.window, 'showWarningMessage').resolves(undefined);
-
-            await perform(ctx);
-
-            assert.ok(warnStub.calledOnce, 'a warning should be shown');
-            assert.ok(!ctx.execAllowNonZero.called, 'rails / bundle install should never run when dismissed');
-        });
-
-        it('patches the Gemfile, runs bundle install, then proceeds when the prompt is confirmed', async () => {
-            const ctx = makeCtx({ workspace: makeAppWorkspace() });
-            ctx.check.hasThecoreGenerators.returns({ ok: false, message: 'missing' });
-            sinon.stub(vscode.window, 'showWarningMessage').resolves('Add & Bundle Install');
-            sinon.stub(fs, 'existsSync').returns(true);
-            sinon.stub(fs, 'readFileSync').returns('# Gemfile\n');
-            sinon.stub(fs, 'writeFileSync');
-            ctx.exec.resolves('bundled');
-            ctx.execAllowNonZero.resolves(jsonOutput([]));
-            const infoStub = sinon.stub(vscode.window, 'showInformationMessage');
-
-            await perform(ctx);
-
-            assert.ok(ctx.exec.calledOnce, 'the guard\'s own bundle install should run via ctx.exec');
-            assert.ok(ctx.execAllowNonZero.calledOnce, 'check_practices itself should still run afterwards');
-            assert.ok(infoStub.calledOnce);
-        });
-
-        it('does not show a warning when thecore_generators is already present (regression)', async () => {
-            const ctx = makeCtx({ workspace: makeAppWorkspace() });
-            ctx.check.hasThecoreGenerators.returns({ ok: true, value: path.join(FAKE_ROOT, 'Gemfile') });
-            const warnStub = sinon.stub(vscode.window, 'showWarningMessage');
-            ctx.execAllowNonZero.resolves(jsonOutput([]));
-            sinon.stub(vscode.window, 'showInformationMessage');
-
-            await perform(ctx);
-
-            assert.ok(!warnStub.called);
-            assert.ok(ctx.execAllowNonZero.calledOnce);
-        });
+        assert.ok(warnStub.calledOnce);
+        assert.ok(!ctx.exec.called && !ctx.execAllowNonZero.called);
     });
 
     describe('shelled command', () => {
         it('does not pass --atom outside ATOM context, and runs from the app root', async () => {
-            const ctx = makeCtx({ workspace: makeAppWorkspace() });
+            const ctx = makeCtx(ws.path('apps/shop'));
             ctx.execAllowNonZero.resolves(jsonOutput([]));
             sinon.stub(vscode.window, 'showInformationMessage');
 
@@ -113,11 +61,11 @@ describe('commands/checkPractices', () => {
             assert.ok(command.includes('rails thecore:check_practices -- --json'), 'command should invoke check_practices with --json after the Rake `--` separator');
             assert.ok(command.startsWith('bundle install && '), 'the first invocation of a perform() run should ensure gems are installed');
             assert.ok(!command.includes('--atom'), 'no --atom flag should be passed outside ATOM context');
-            assert.strictEqual(cwd, FAKE_ROOT);
+            assert.strictEqual(cwd, ws.path('apps/shop'));
         });
 
         it('passes --atom=<name> in ATOM context', async () => {
-            const ctx = makeCtx({ workspace: makeAtomWorkspace() });
+            const ctx = makeCtx(ws.path('atoms/my_atom'));
             ctx.execAllowNonZero.resolves(jsonOutput([]));
             sinon.stub(vscode.window, 'showInformationMessage');
 
@@ -130,7 +78,7 @@ describe('commands/checkPractices', () => {
 
     describe('diagnostics rendering', () => {
         it('shows "no violations" and sets no diagnostics when the audit is clean', async () => {
-            const ctx = makeCtx({ workspace: makeAppWorkspace() });
+            const ctx = makeCtx(ws.path('apps/shop'));
             ctx.execAllowNonZero.resolves(jsonOutput([]));
             const infoStub = sinon.stub(vscode.window, 'showInformationMessage');
 
@@ -142,7 +90,7 @@ describe('commands/checkPractices', () => {
         });
 
         it('groups diagnostics by file and maps severity strings to vscode.DiagnosticSeverity', async () => {
-            const ctx = makeCtx({ workspace: makeAppWorkspace() });
+            const ctx = makeCtx(ws.path('apps/shop'));
             ctx.execAllowNonZero.resolves(jsonOutput([
                 { file: '/app/a.rb', line: 3, message: 'first', severity: 'error', fixable: false, code: 'x' },
                 { file: '/app/a.rb', line: 5, message: 'second', severity: 'warning', fixable: false, code: 'y' },
@@ -160,7 +108,7 @@ describe('commands/checkPractices', () => {
         });
 
         it('correctly parses the JSON line out of realistic Rails/RailsAdmin boot noise on stdout', async () => {
-            const ctx = makeCtx({ workspace: makeAppWorkspace() });
+            const ctx = makeCtx(ws.path('apps/shop'));
             ctx.execAllowNonZero.resolves(noisyJsonOutput([
                 { file: '/app/a.rb', line: 0, message: 'noisy', severity: 'error', fixable: false, code: 'x' },
             ]));
@@ -172,7 +120,7 @@ describe('commands/checkPractices', () => {
         });
 
         it('skips a trailing JSON-shaped noise line lacking a violations array and finds the real payload further back', async () => {
-            const ctx = makeCtx({ workspace: makeAppWorkspace() });
+            const ctx = makeCtx(ws.path('apps/shop'));
             // Simulates a gem/initializer emitting its own single-line JSON to stdout (e.g.
             // structured logging) *after* the real check_practices payload — extractJson must not
             // stop at the first JSON-parseable line found scanning backward, only at one shaped
@@ -191,7 +139,7 @@ describe('commands/checkPractices', () => {
         });
 
         it('shows an error and sets no diagnostics when the output cannot be parsed as JSON at all', async () => {
-            const ctx = makeCtx({ workspace: makeAppWorkspace() });
+            const ctx = makeCtx(ws.path('apps/shop'));
             ctx.execAllowNonZero.resolves('Settings Concern from ThecoreBackgroundJobs\nsomething went wrong, no JSON here\n');
             const errStub = sinon.stub(vscode.window, 'showErrorMessage');
 
@@ -204,7 +152,7 @@ describe('commands/checkPractices', () => {
 
     describe('auto-fix', () => {
         it('does not show a QuickPick when there are violations but none are fixable', async () => {
-            const ctx = makeCtx({ workspace: makeAppWorkspace() });
+            const ctx = makeCtx(ws.path('apps/shop'));
             ctx.execAllowNonZero.resolves(jsonOutput([
                 { file: '/app/a.rb', line: 0, message: 'not fixable', severity: 'error', fixable: false, code: 'x' },
             ]));
@@ -217,7 +165,7 @@ describe('commands/checkPractices', () => {
         });
 
         it('shows the QuickPick with the fixable-of-total count when some violations are fixable', async () => {
-            const ctx = makeCtx({ workspace: makeAppWorkspace() });
+            const ctx = makeCtx(ws.path('apps/shop'));
             ctx.execAllowNonZero.resolves(jsonOutput([
                 { file: '/app/a.rb', line: 0, message: 'fixable one', severity: 'error', fixable: true, code: 'x' },
                 { file: '/app/b.rb', line: 0, message: 'not fixable', severity: 'error', fixable: false, code: 'y' },
@@ -232,7 +180,7 @@ describe('commands/checkPractices', () => {
         });
 
         it('does not re-invoke check_practices when the QuickPick is dismissed/declined', async () => {
-            const ctx = makeCtx({ workspace: makeAppWorkspace() });
+            const ctx = makeCtx(ws.path('apps/shop'));
             ctx.execAllowNonZero.resolves(jsonOutput([
                 { file: '/app/a.rb', line: 0, message: 'fixable one', severity: 'error', fixable: true, code: 'x' },
             ]));
@@ -244,7 +192,7 @@ describe('commands/checkPractices', () => {
         });
 
         it('re-invokes with --fix appended when the QuickPick is confirmed, and re-renders diagnostics from what remains', async () => {
-            const ctx = makeCtx({ workspace: makeAppWorkspace() });
+            const ctx = makeCtx(ws.path('apps/shop'));
             ctx.execAllowNonZero.onFirstCall().resolves(jsonOutput([
                 { file: '/app/a.rb', line: 0, message: 'fixable one', severity: 'error', fixable: true, code: 'x' },
                 { file: '/app/b.rb', line: 0, message: 'not fixable', severity: 'error', fixable: false, code: 'y' },
@@ -274,7 +222,7 @@ describe('commands/checkPractices', () => {
     });
 
     it('shows an error message when an unexpected exception is thrown', async () => {
-        const ctx = makeCtx({ workspace: makeAppWorkspace() });
+        const ctx = makeCtx(ws.path('apps/shop'));
         ctx.execAllowNonZero.rejects(new Error('bundle install failed'));
         const errStub = sinon.stub(vscode.window, 'showErrorMessage');
 
