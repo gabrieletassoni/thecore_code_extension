@@ -11,6 +11,7 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ### Changed
 - The VS Code Marketplace step can fail the release, like Open VSX: its trusted publishing worked for 3.16.1 (thecore_devcontainer#110), so the manual upload is no longer part of a release.
+- A release that failed halfway can be re-run: it publishes the `.vsix` already on the GitHub release and passes over a registry that has the version (`PUBLISHING.md`).
 
 ## [3.16.1]
 
