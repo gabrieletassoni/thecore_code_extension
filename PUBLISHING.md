@@ -33,4 +33,12 @@ A registry that refuses the workflow fails its step, and the run turns red.
    Each runs `npm version <level>`, which updates `package.json` and `package-lock.json`, commits, and creates the tag. Then it runs `git push --follow-tags`. The tag has no `v` prefix (`3.12.0`), because `.npmrc` sets `tag-version-prefix=` and the workflow only triggers on `[0-9]+.[0-9]+.[0-9]+`. A `v3.12.0` tag would not trigger it.
 3. The workflow runs `npm audit` and the tests, packages the `.vsix` once, creates the GitHub Release with it, publishes it to Open VSX and then to the Marketplace. Check that the run is green. Open VSX can take a few minutes to show the new version.
 
-The workflow can also be started by hand (*Actions → Publish GitHub Release → Run workflow*) with a `version` input. It uses that as the release tag, so the tag must already exist and match `package.json`.
+## When a release fails halfway
+
+Re-run the failed run (*Actions → the run → Re-run failed jobs*). It is safe at any point: once the GitHub Release has the `.vsix`, a re-run downloads that file instead of packaging again (and skips the audit and the tests, which that file passed), leaves the release as it is, and passes over a registry that already has the version. So the registries always get the same file, and only what is missing is published.
+
+- A registry refused the workflow: fix its registration (*One-time setup*), then re-run.
+- Open VSX fails with "is already published, but currently isn't active": it is still checking the version it got. Re-run a few minutes later.
+- The audit, the tests or the packaging failed: nothing was published. Fix it and release a new version.
+
+The workflow can also be started by hand (*Actions → Publish GitHub Release → Run workflow*) with a `version` input, for example when the run is too old to re-run. For a version whose GitHub Release has the `.vsix`, it works as a re-run from any branch. Otherwise it packages the code it runs on, so choose the version's tag under *Use workflow from*: on any other commit it stops before publishing.

@@ -24,6 +24,8 @@ npm run release:major   # X.y.z → (X+1).0.0  — breaking changes
 
 Rename `CHANGELOG.md`'s top `## [Unreleased]` heading (only that one, never a replace-all) to the new version and commit it first; `test/changelog.test.js` fails on a repeated version heading. Each command runs `npm version <level>` (updates `package.json` and `package-lock.json`, commits as `chore(release): X.Y.Z` via `.npmrc`'s `message`, creates the tag) then `git push --follow-tags`. GitHub Actions then: runs `npm audit` and the tests → packages the `.vsix` once → creates the GitHub Release with it → publishes the same file to Open VSX (`ovsx publish --trusted-publishing`) → publishes it to the VS Code Marketplace (`vsce publish --oidc --packagePath`). `test/releaseWorkflow.test.js` holds that order, the permissions and the absence of stored tokens.
 
+A re-run publishes the file already released: `.github/scripts/release-vsix find` downloads the `.vsix` attached to the GitHub Release and sets `VSIX`, which skips the audit, the tests and the packaging; `release-vsix release` creates the release or completes it (never replacing an attached file); both registries get `--skip-duplicate`. With no released file, it packages only the tag's own code. Recovery steps: `PUBLISHING.md`, "When a release fails halfway".
+
 ### Why no `v` prefix on tags
 
 `.npmrc` sets `tag-version-prefix=` (empty). Tags are `3.1.6` to match the CI trigger pattern `[0-9]+.[0-9]+.[0-9]+`.

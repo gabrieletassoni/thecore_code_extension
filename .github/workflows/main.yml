@@ -20,6 +20,9 @@ jobs:
       # Open VSX and the Marketplace trust this workflow (main.yml, no environment) through its OIDC token
       id-token: write
 
+    env:
+      VERSION: ${{ inputs.version || github.ref_name }}
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -29,37 +32,41 @@ jobs:
         with:
           node-version: '24'
 
+      # A re-run (a registry failed, or a run started by hand) publishes the .vsix the GitHub release
+      # already has: VSIX is set here, and the audit, the tests and the packaging are skipped
+      - name: Use the .vsix already released
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: .github/scripts/release-vsix find "$VERSION"
+
       - name: Install dependencies
         run: npm ci
 
       - name: No known advisory
+        if: env.VSIX == ''
         run: npm audit
 
       - name: Run tests
+        if: env.VSIX == ''
         run: npm test
 
       # One .vsix, built once: the GitHub release, Open VSX and the Marketplace all get this file
       - name: Package Extension
-        id: package
+        if: env.VSIX == ''
         run: |
           npm run package
-          echo "vsix=$(ls -1 *.vsix)" >> "$GITHUB_OUTPUT"
+          echo "VSIX=$(ls -1 *.vsix)" >> "$GITHUB_ENV"
 
       - name: Create GitHub Release
-        uses: ncipollo/release-action@v1
-        with:
-          tag: ${{ inputs.version || github.ref_name }}
-          artifacts: ${{ steps.package.outputs.vsix }}
-          token: ${{ secrets.GITHUB_TOKEN }}
-
-      # Trusted publishing required: an extension not registered on Open VSX fails here, no token fallback
-      - name: Publish to Open VSX
         env:
-          VSIX: ${{ steps.package.outputs.vsix }}
-        run: npx ovsx publish "$VSIX" --trusted-publishing
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: .github/scripts/release-vsix release "$VERSION" "$VSIX"
+
+      # Trusted publishing required: an extension not registered on Open VSX fails here, no token fallback.
+      # On both registries --skip-duplicate passes over a version they already have
+      - name: Publish to Open VSX
+        run: npx ovsx publish "$VSIX" --trusted-publishing --skip-duplicate
 
       # Trusted publishing on the Marketplace too (policy "Release workflow"): a refusal fails the release
       - name: Publish to the VS Code Marketplace
-        env:
-          VSIX: ${{ steps.package.outputs.vsix }}
-        run: npx vsce publish --oidc --packagePath "$VSIX"
+        run: npx vsce publish --oidc --skip-duplicate --packagePath "$VSIX"

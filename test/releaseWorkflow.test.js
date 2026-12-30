@@ -57,31 +57,51 @@ describe('Release workflow (.github/workflows/main.yml)', () => {
         // The 3.16.1 trial was accepted (thecore_devcontainer#110): a refusal is now a failed release
         it('fails the run when the Marketplace refuses it, like Open VSX', () => {
             assert.notStrictEqual(step['continue-on-error'], true);
-            assert.strictEqual(step.run.trim(), 'npx vsce publish --oidc --packagePath "$VSIX"');
+            assert.strictEqual(step.run.trim(), 'npx vsce publish --oidc --skip-duplicate --packagePath "$VSIX"');
         });
     });
 
     describe('one packaged file, everywhere', () => {
+        const find = stepRunning(/release-vsix find/);
         const packaging = stepRunning(/npm run package/);
-        const release = steps.find(s => /release-action/.test(s.uses || ''));
+        const release = stepRunning(/release-vsix release/);
         const openVsx = stepRunning(/ovsx publish/);
         const marketplace = stepRunning(/vsce publish/);
 
-        it('packages once, then the GitHub release, Open VSX, the Marketplace in this order', () => {
-            const order = [packaging, release, openVsx, marketplace].map(s => steps.indexOf(s));
+        it('looks for the released file, packages once, then the GitHub release, Open VSX, the Marketplace in this order', () => {
+            const order = [find, packaging, release, openVsx, marketplace].map(s => steps.indexOf(s));
             assert.ok(order.every(i => i >= 0), `missing step: ${order}`);
             assert.deepStrictEqual([...order].sort((a, b) => a - b), order);
             assert.strictEqual(steps.filter(s => /vsce package|npm run package/.test(s.run || '')).length, 1);
         });
 
-        it('hands the same .vsix, by the packaging step\'s output, to all three', () => {
-            assert.ok(packaging.id, 'the packaging step has no id');
-            const output = `\${{ steps.${packaging.id}.outputs.vsix }}`;
-            assert.strictEqual(release.with.artifacts, output);
-            for (const s of [openVsx, marketplace]) {
-                assert.strictEqual(s.env && s.env.VSIX, output, s.name);
-                assert.match(s.run, /"\$VSIX"/, s.name);
-            }
+        it('hands the same file, $VSIX, to all three', () => {
+            assert.match(packaging.run, /echo "VSIX=.*" >> "\$GITHUB_ENV"/);
+            for (const s of [release, openVsx, marketplace]) assert.match(s.run, /"\$VSIX"/, s.name);
         });
+
+        // A re-run after a registry failed: the released file was audited and tested when it was packaged,
+        // and an advisory published since must not stop the other registry from getting it.
+        it('neither audits, tests nor packages again when the release already has the file', () => {
+            for (const s of [stepRunning(/npm audit/), stepRunning(/npm test/), packaging]) {
+                assert.strictEqual(s.if, "env.VSIX == ''", s.name);
+            }
+            for (const s of [release, openVsx, marketplace]) assert.strictEqual(s.if, undefined, s.name);
+        });
+
+        it('a re-run passes over the registry that already has the version', () => {
+            for (const s of [openVsx, marketplace]) assert.match(s.run, /--skip-duplicate\b/, s.name);
+        });
+
+        it('releases the version of the tag, or the one given by hand', () => {
+            assert.strictEqual(job.env.VERSION, '${{ inputs.version || github.ref_name }}');
+            for (const s of [find, release]) assert.match(s.run, /"\$VERSION"/, s.name);
+        });
+    });
+
+    // A tag can be moved: in a job that can publish, code from outside GitHub's own actions is pinned.
+    it('runs no third-party action that is not pinned by commit', () => {
+        const others = steps.map(s => s.uses).filter(uses => uses && !uses.startsWith('actions/'));
+        assert.deepStrictEqual(others.filter(uses => !/@[0-9a-f]{40}$/.test(uses)), []);
     });
 });
