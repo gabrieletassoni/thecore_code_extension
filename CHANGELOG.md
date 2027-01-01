@@ -8,6 +8,7 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ### Security
 - Development dependency `minimatch` updated for GHSA-p9q2-3w37-w9wr (moderate, CPU use at compile time). It is not in the published `.vsix`.
+- Development dependency `glob` updated to 15 for GHSA-ph72-6qx5-m2gq and GHSA-w4g8-mp59-hhc3 (moderate, ignore patterns bypassed), with the `minimatch` it requires. It is not in the published `.vsix`.
 
 ### Changed
 - The VS Code Marketplace step can fail the release, like Open VSX: its trusted publishing worked for 3.16.1 (thecore_devcontainer#110), so the manual upload is no longer part of a release.
